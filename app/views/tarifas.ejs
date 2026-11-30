@@ -70,7 +70,6 @@
         <div class="col-md-6">
           <div class="mb-2"><label class="form-label fw-semibold small mb-1">Flete/Renta</label><input type="text" inputmode="decimal" id="f_RENTA" class="form-control form-control-sm text-end money"  value="$0.00"></div>
           <div class="mb-2"><label class="form-label fw-semibold small mb-1">Costo Kilómetros</label><input type="text" inputmode="decimal" id="f_COSTOKILOMTS" class="form-control form-control-sm text-end money"  value="$0.00"></div>
-          <div class="mb-2"><label class="form-label fw-semibold small mb-1">Costo Autopistas</label><input type="text" inputmode="decimal" id="f_COSTOAUTOPISTAS" class="form-control form-control-sm text-end money"  value="$0.00"></div>
           <div class="mb-2"><label class="form-label fw-semibold small mb-1">Venta</label><input type="text" inputmode="decimal" id="f_VENTA" class="form-control form-control-sm text-end money" readonly style="background:#e9ecef;font-weight:600" value="$0.00"></div>
         </div>
         <div class="col-md-6">
@@ -113,16 +112,16 @@ function exportarExcel(){
 const browse=initBrowse({searchInput:document.getElementById('searchInput'),searchColumn:document.getElementById('searchCol'),tableBody:document.getElementById('tableBody'),paginationEl:document.getElementById('pagination'),infoEl:document.getElementById('pageInfo'),fetchUrl:'/tarifas/data'});
 let _mode='add';const modal=new bootstrap.Modal(document.getElementById('frmModal'));
 const numFlds=['ID_TARIFA','TIPOCAMBIO','KILOMETROS','DIESELPERMITIDO'];
-const moneyFlds=['RENTA','COSTOKILOMTS','COSTOAUTOPISTAS','VENTA','PAGOTARIFA'];
+const moneyFlds=['RENTA','COSTOKILOMTS','VENTA','PAGOTARIFA'];
 const txtFlds=['DESFLETE','MONVENTA'];
 const chkFlds=['FLAGOCULTAR','FLAGIVA','FLAGRET'];
 const lkFlds=['ID_CIUDADORIGEN','ID_CIUDADDESTINO','ID_TIPOFLETE','ID_TRANSPORTISTA','ID_CLIENTE','CDORIGEN','CDDESTINO','FLETE','NOMBRECOMUNTRANS','NOMBRECOMUNCLI'];
 const g=id=>document.getElementById(id);
 function fmtMoney(v){const n=parseFloat(v)||0;return (n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function parseMoney(v){return parseFloat(String(v==null?'':v).replace(/[^0-9.-]/g,''))||0;}
-function recalcVenta(){g('f_VENTA').value=fmtMoney(Math.round((parseMoney(g('f_RENTA').value)+parseMoney(g('f_COSTOKILOMTS').value)+parseMoney(g('f_COSTOAUTOPISTAS').value))*100)/100);}
+function recalcVenta(){g('f_VENTA').value=fmtMoney(Math.round((parseMoney(g('f_RENTA').value)+parseMoney(g('f_COSTOKILOMTS').value))*100)/100);}
 function armaDesFlete(){const o=g('f_CDORIGEN').value.trim(),d=g('f_CDDESTINO').value.trim();g('f_DESFLETE').value=(o||d)?(o+' - '+d).slice(0,80):'';}
-moneyFlds.forEach(f=>{const el=g('f_'+f);if(el.readOnly)return;el.addEventListener('focus',()=>{const n=parseMoney(el.value);el.value=n?String(n):'';el.select();});el.addEventListener('blur',()=>{el.value=fmtMoney(el.value);recalcVenta();});el.addEventListener('input',()=>{if(f==='PAGOTARIFA')return;const tot=['RENTA','COSTOKILOMTS','COSTOAUTOPISTAS'].reduce((a,k)=>a+(k===f?parseMoney(el.value):parseMoney(g('f_'+k).value)),0);g('f_VENTA').value=fmtMoney(Math.round(tot*100)/100);});});
+moneyFlds.forEach(f=>{const el=g('f_'+f);if(el.readOnly)return;el.addEventListener('focus',()=>{const n=parseMoney(el.value);el.value=n?String(n):'';el.select();});el.addEventListener('blur',()=>{el.value=fmtMoney(el.value);recalcVenta();});el.addEventListener('input',()=>{if(f==='PAGOTARIFA')return;const tot=['RENTA','COSTOKILOMTS'].reduce((a,k)=>a+(k===f?parseMoney(el.value):parseMoney(g('f_'+k).value)),0);g('f_VENTA').value=fmtMoney(Math.round(tot*100)/100);});});
 function clearForm(){[...numFlds,...txtFlds,...lkFlds].forEach(f=>{g('f_'+f).value='';});moneyFlds.forEach(f=>g('f_'+f).value=fmtMoney(0));chkFlds.forEach(f=>g('f_'+f).checked=false);}
 function openAdd(){_mode='add';g('frmTitle').textContent='Nueva Tarifa';clearForm();g('f_ID_TARIFA').readOnly=false;g('frmError').classList.add('d-none');modal.show();fetch('/tarifas/lookup/siguiente-id').then(r=>r.json()).then(d=>{if(d.next&&_mode==='add'&&!g('f_ID_TARIFA').value)g('f_ID_TARIFA').value=d.next;});}
 function openEdit(){if(!window._selectedRow)return;_mode='edit';const r=window._selectedRow;g('frmTitle').textContent='Editar Tarifa';clearForm();[...numFlds,...txtFlds,...lkFlds].forEach(f=>{g('f_'+f).value=(r[f]==null?'':r[f]);});moneyFlds.forEach(f=>g('f_'+f).value=fmtMoney(r[f]));chkFlds.forEach(f=>g('f_'+f).checked=r[f]=='1');recalcVenta();armaDesFlete();g('f_ID_TARIFA').readOnly=true;g('frmError').classList.add('d-none');modal.show();}

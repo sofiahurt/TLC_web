@@ -17,7 +17,7 @@ router.get('/excel', requierePermiso('tarifas.btn_exportar'), async (req, res) =
     const r = pool.request();
     let where = '';
     if (q && EXCEL_BUSCABLES.has(col)) { where = `WHERE LTRIM(RTRIM(CAST(${col} AS NVARCHAR(MAX)))) LIKE @q`; r.input('q', `%${q}%`); }
-    const data = await r.query(`SELECT ID_TARIFA, NOMBRECOMUNCLI, FLETE, CDORIGEN, CDDESTINO, RENTA, COSTOKILOMTS, COSTOAUTOPISTAS, VENTA,
+    const data = await r.query(`SELECT ID_TARIFA, NOMBRECOMUNCLI, FLETE, CDORIGEN, CDDESTINO, RENTA, COSTOKILOMTS, VENTA,
         DIESELPERMITIDO, PAGOTARIFA, KILOMETROS, MONVENTA, FLAGIVA, FLAGRET
       FROM Empresa2.Tarifas ${where} ORDER BY ID_TARIFA`);
 
@@ -25,17 +25,17 @@ router.get('/excel', requierePermiso('tarifas.btn_exportar'), async (req, res) =
     const n = v => (v == null ? null : Number(v));
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Tarifas');
-    const cols = ['NoTarifa', 'Cliente', 'Tipo', 'CD_Origen', 'CD_Destino', 'Flete/Renta', 'Costo Kilómetros', 'Costo Autopistas', 'Venta',
+    const cols = ['NoTarifa', 'Cliente', 'Tipo', 'CD_Origen', 'CD_Destino', 'Flete/Renta', 'Costo Kilómetros', 'Venta',
       'Diesel Permitido', 'Pago Tarifa', 'Kilómetros', 'Moneda', 'Sin IVA', 'Sin Retención'];
     const enc = ws.addRow(cols);
     enc.font = { bold: true, color: { argb: 'FFFFFFFF' } };
     enc.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } }; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
     for (const x of data.recordset) {
-      ws.addRow([n(x.ID_TARIFA), t(x.NOMBRECOMUNCLI), t(x.FLETE), t(x.CDORIGEN), t(x.CDDESTINO), n(x.RENTA), n(x.COSTOKILOMTS), n(x.COSTOAUTOPISTAS), n(x.VENTA),
+      ws.addRow([n(x.ID_TARIFA), t(x.NOMBRECOMUNCLI), t(x.FLETE), t(x.CDORIGEN), t(x.CDDESTINO), n(x.RENTA), n(x.COSTOKILOMTS), n(x.VENTA),
         n(x.DIESELPERMITIDO), n(x.PAGOTARIFA), n(x.KILOMETROS), t(x.MONVENTA), Number(x.FLAGIVA) === 1 ? 'Sí' : 'No', Number(x.FLAGRET) === 1 ? 'Sí' : 'No']);
     }
-    const anchos = [11, 38, 22, 26, 26, 14, 16, 16, 14, 16, 14, 12, 10, 9, 14];
-    ws.columns.forEach((c, i) => { c.width = anchos[i]; if (i >= 5 && i <= 10) c.numFmt = '$#,##0.00'; if (i === 11) c.numFmt = '#,##0.00'; if (i >= 13) c.alignment = { horizontal: 'center' }; });
+    const anchos = [11, 38, 22, 26, 26, 14, 16, 14, 16, 14, 12, 10, 9, 14];
+    ws.columns.forEach((c, i) => { c.width = anchos[i]; if (i >= 5 && i <= 9) c.numFmt = '$#,##0.00'; if (i === 10) c.numFmt = '#,##0.00'; if (i >= 12) c.alignment = { horizontal: 'center' }; });
     ws.views = [{ state: 'frozen', ySplit: 1 }];
     ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
 
@@ -52,7 +52,7 @@ router.get('/data', async (req, res) => {
   try {
     const data = await browseQuery({
       table: 'Empresa2.Tarifas',
-      columns: ['ID_TARIFA','CDORIGEN','CDDESTINO','DESFLETE','FLETE','NOMBRECOMUNCLI','NOMBRECOMUNTRANS','COSTO','VENTA','MONCOMPRA','MONVENTA','TIPOCAMBIO','KILOMETROS','FLAGOCULTAR','ID_CIUDADORIGEN','ID_CIUDADDESTINO','ID_TIPOFLETE','ID_TRANSPORTISTA','ID_CLIENTE','FLAGIVA','FLAGRET','RENTA','COSTOKILOMTS','COSTOAUTOPISTAS','DIESELPERMITIDO','PAGOTARIFA'],
+      columns: ['ID_TARIFA','CDORIGEN','CDDESTINO','DESFLETE','FLETE','NOMBRECOMUNCLI','NOMBRECOMUNTRANS','COSTO','VENTA','MONCOMPRA','MONVENTA','TIPOCAMBIO','KILOMETROS','FLAGOCULTAR','ID_CIUDADORIGEN','ID_CIUDADDESTINO','ID_TIPOFLETE','ID_TRANSPORTISTA','ID_CLIENTE','FLAGIVA','FLAGRET','RENTA','COSTOKILOMTS','DIESELPERMITIDO','PAGOTARIFA'],
       searchableCols: ['ID_TARIFA','CDORIGEN','CDDESTINO','DESFLETE','NOMBRECOMUNCLI','NOMBRECOMUNTRANS','FLETE'],
       req
     });
@@ -76,7 +76,6 @@ router.get('/data', async (req, res) => {
         <td data-field="FLAGRET" data-value="${r.FLAGRET||0}" style="display:none"></td>
         <td data-field="RENTA" data-value="${r.RENTA||''}" style="display:none"></td>
         <td data-field="COSTOKILOMTS" data-value="${r.COSTOKILOMTS||''}" style="display:none"></td>
-        <td data-field="COSTOAUTOPISTAS" data-value="${r.COSTOAUTOPISTAS||''}" style="display:none"></td>
         <td data-field="DIESELPERMITIDO" data-value="${r.DIESELPERMITIDO||''}" style="display:none"></td>
         <td data-field="PAGOTARIFA" data-value="${r.PAGOTARIFA||''}" style="display:none"></td>
         <td data-field="ID_CIUDADORIGEN" data-value="${r.ID_CIUDADORIGEN||''}" style="display:none"></td>
@@ -129,17 +128,16 @@ router.get('/lookup/moneda', (req, res) => {
 router.post('/guardar', requierePermiso('tarifas.editar'), async (req, res) => {
   const f = req.body;
   try {
-    // Venta = Renta + Costo Kilómetros + Costo Autopistas (se recalcula aquí, no se confía en el cliente);
+    // Venta = Renta + Costo Kilómetros (se recalcula aquí, no se confía en el cliente);
     // DesFlete = Origen - Destino.
-    const renta = parseFloat(f.RENTA) || 0, costoKm = parseFloat(f.COSTOKILOMTS) || 0, costoAuto = parseFloat(f.COSTOAUTOPISTAS) || 0;
-    const venta = Math.round((renta + costoKm + costoAuto) * 100) / 100;
+    const renta = parseFloat(f.RENTA) || 0, costoKm = parseFloat(f.COSTOKILOMTS) || 0;
+    const venta = Math.round((renta + costoKm) * 100) / 100;
     const desflete = `${(f.CDORIGEN || '').trim()} - ${(f.CDDESTINO || '').trim()}`.slice(0, 80);
     const pool = await getPool();
     const r = pool.request()
       .input('id', sql.Decimal(7), f.ID_TARIFA)
       .input('renta', sql.Decimal(11,2), renta)
       .input('costokm', sql.Decimal(9,2), costoKm)
-      .input('costoauto', sql.Decimal(9,2), costoAuto)
       .input('venta', sql.Decimal(9,2), venta)
       .input('diesel', sql.Decimal(7,2), parseFloat(f.DIESELPERMITIDO) || 0)
       .input('pagotar', sql.Decimal(9,2), parseFloat(f.PAGOTARIFA) || 0)
@@ -161,10 +159,10 @@ router.post('/guardar', requierePermiso('tarifas.editar'), async (req, res) => {
       .input('flagiva', sql.TinyInt, f.FLAGIVA ? 1 : 0)
       .input('flagret', sql.TinyInt, f.FLAGRET ? 1 : 0);
     if (f._mode === 'add') {
-      await r.query(`INSERT INTO Empresa2.Tarifas(ID_TARIFA,RENTA,COSTOKILOMTS,COSTOAUTOPISTAS,VENTA,DIESELPERMITIDO,PAGOTARIFA,ID_CIUDADORIGEN,ID_CIUDADDESTINO,CDORIGEN,CDDESTINO,DESFLETE,ID_TIPOFLETE,FLETE,ID_TRANSPORTISTA,NOMBRECOMUNTRANS,ID_CLIENTE,NOMBRECOMUNCLI,MONVENTA,TIPOCAMBIO,FLAGOCULTAR,KILOMETROS,FLAGIVA,FLAGRET)
-        VALUES(@id,@renta,@costokm,@costoauto,@venta,@diesel,@pagotar,@idorig,@iddest,@cdorig,@cddest,@desflete,@idtipo,@flete,@idtrans,@ntrans,@idcli,@ncli,@monven,@tc,@flagoc,@km,@flagiva,@flagret)`);
+      await r.query(`INSERT INTO Empresa2.Tarifas(ID_TARIFA,RENTA,COSTOKILOMTS,VENTA,DIESELPERMITIDO,PAGOTARIFA,ID_CIUDADORIGEN,ID_CIUDADDESTINO,CDORIGEN,CDDESTINO,DESFLETE,ID_TIPOFLETE,FLETE,ID_TRANSPORTISTA,NOMBRECOMUNTRANS,ID_CLIENTE,NOMBRECOMUNCLI,MONVENTA,TIPOCAMBIO,FLAGOCULTAR,KILOMETROS,FLAGIVA,FLAGRET)
+        VALUES(@id,@renta,@costokm,@venta,@diesel,@pagotar,@idorig,@iddest,@cdorig,@cddest,@desflete,@idtipo,@flete,@idtrans,@ntrans,@idcli,@ncli,@monven,@tc,@flagoc,@km,@flagiva,@flagret)`);
     } else {
-      await r.query(`UPDATE Empresa2.Tarifas SET RENTA=@renta,COSTOKILOMTS=@costokm,COSTOAUTOPISTAS=@costoauto,VENTA=@venta,DIESELPERMITIDO=@diesel,PAGOTARIFA=@pagotar,ID_CIUDADORIGEN=@idorig,ID_CIUDADDESTINO=@iddest,CDORIGEN=@cdorig,CDDESTINO=@cddest,DESFLETE=@desflete,ID_TIPOFLETE=@idtipo,FLETE=@flete,ID_TRANSPORTISTA=@idtrans,NOMBRECOMUNTRANS=@ntrans,ID_CLIENTE=@idcli,NOMBRECOMUNCLI=@ncli,MONVENTA=@monven,TIPOCAMBIO=@tc,FLAGOCULTAR=@flagoc,KILOMETROS=@km,FLAGIVA=@flagiva,FLAGRET=@flagret WHERE ID_TARIFA=@id`);
+      await r.query(`UPDATE Empresa2.Tarifas SET RENTA=@renta,COSTOKILOMTS=@costokm,VENTA=@venta,DIESELPERMITIDO=@diesel,PAGOTARIFA=@pagotar,ID_CIUDADORIGEN=@idorig,ID_CIUDADDESTINO=@iddest,CDORIGEN=@cdorig,CDDESTINO=@cddest,DESFLETE=@desflete,ID_TIPOFLETE=@idtipo,FLETE=@flete,ID_TRANSPORTISTA=@idtrans,NOMBRECOMUNTRANS=@ntrans,ID_CLIENTE=@idcli,NOMBRECOMUNCLI=@ncli,MONVENTA=@monven,TIPOCAMBIO=@tc,FLAGOCULTAR=@flagoc,KILOMETROS=@km,FLAGIVA=@flagiva,FLAGRET=@flagret WHERE ID_TARIFA=@id`);
     }
     res.json({ ok: true });
   } catch (err) { res.status(500).json({ error: err.message }); }

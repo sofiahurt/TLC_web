@@ -258,7 +258,7 @@ router.get('/lookup/tarifas', async (req, res) => {
     const dr = pool.request().input('idCli', sql.Decimal(7), idCliente || null);
     if (q) dr.input('q', `%${q}%`);
     const dataRes = await dr.query(
-      `SELECT ID_TARIFA,DESFLETE,FLETE,VENTA,MONVENTA,TIPOCAMBIO,KILOMETROS,RENTA,COSTOKILOMTS,COSTOAUTOPISTAS,FLAGIVA,FLAGRET
+      `SELECT ID_TARIFA,DESFLETE,FLETE,VENTA,MONVENTA,TIPOCAMBIO,KILOMETROS,RENTA,COSTOKILOMTS,FLAGIVA,FLAGRET
        FROM Empresa2.Tarifas ${where} ORDER BY DESFLETE
        OFFSET ${offset} ROWS FETCH NEXT 10 ROWS ONLY`
     );

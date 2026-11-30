@@ -1805,7 +1805,7 @@ function openLkTarifa() {
       const renta = parseFloat(row.RENTA) || 0;
       const venta = parseFloat(row.VENTA) || 0;
       const cKm   = parseFloat(row.COSTOKILOMTS) || 0;
-      const cAuto = parseFloat(row.COSTOAUTOPISTAS) || 0;
+      const cAuto = 0;   // la tarifa ya no trae Costo Autopistas: el de la CP queda en 0
       const km    = parseFloat(row.KILOMETROS) || 0;
 
       // El importe de la tarifa (RENTA) va a UNA sola columna según su tipo: Flete/Caseta -> Costo Flete
@@ -1819,7 +1819,7 @@ function openLkTarifa() {
         : ((flete === 'flete' || flete === 'caseta') && renta !== 0) ? 'flete'
         : (cKm !== 0 || cAuto !== 0) ? 'km' : 'flete';
       if (cFlete === 0 && cRenta === 0 && cKm === 0 && cAuto === 0) {
-        alert('La tarifa seleccionada no trae costo de Flete/Renta, kilómetros ni autopistas: los costos quedan en 0.');
+        alert('La tarifa seleccionada no trae costo de Flete/Renta ni de kilómetros: los costos quedan en 0.');
       }
 
       document.getElementById('f_Id_Tarifa').value = row.ID_TARIFA;
