@@ -3,6 +3,7 @@ const router = express.Router();
 const ExcelJS = require('exceljs');
 const { getPool, sql } = require('../config/db');
 const { requierePermiso } = require('../middleware/permisos');
+const liqSvc = require('../services/liquidaciones');
 
 const trim = v => (v == null ? '' : String(v).trim());
 
@@ -415,6 +416,7 @@ const COLUMNAS_LIQUIDACIONES = [
   { header: 'Fecha',             campo: 'Fecha',            tipo: 'fecha' },
   { header: 'Id Operador',       campo: 'ID_OPERADOR',      tipo: 'entero' },
   { header: 'Operador',          campo: 'OPERADOR',         tipo: 'texto' },
+  { header: 'Camión',            campo: 'Camion',           tipo: 'texto' },   // Id_Camion de las cartas porte de la liquidación
   { header: 'Total Liquidación', campo: 'TOTALLIQUIDACION', tipo: 'moneda' },
   { header: 'Desc. Incidencias', campo: 'DESCINCIDENCIAS', tipo: 'moneda' },
   ...REALES_LIQ.map(([h, c]) => ({ header: `Real ${h}`, campo: c, tipo: 'moneda' })),
@@ -454,6 +456,31 @@ router.get('/liquidaciones/excel', requierePermiso('reportes.liquidaciones.ver')
                WHERE FECHA BETWEEN @fechaIni AND @fechaFin AND UPPER(LTRIM(RTRIM(ISNULL(STATUS,'')))) NOT LIKE 'CANCEL%'
                  AND (@op IS NULL OR ID_OPERADOR = @op)
                ORDER BY FECHA, MES, ID_LIQUIDACION`);
+
+    // Id del camión de las cartas porte de cada liquidación (viven en la tabla de CP de su año). Si hay varios, van separados por coma.
+    const camiones = new Map();   // 'mes|id' -> Set
+    const anios = (await pool.request().input('fechaIni', sql.Date, fechaIni).input('fechaFin', sql.Date, fechaFin).input('op', sql.Int, idOperador)
+      .query(`SELECT DISTINCT d.ANIOCP FROM Empresa2.LiqDeta d JOIN Empresa2.Liquida l ON l.MES=d.MES AND l.ID_LIQUIDACION=d.ID_LIQUIDACION
+               WHERE l.FECHA BETWEEN @fechaIni AND @fechaFin AND (@op IS NULL OR l.ID_OPERADOR=@op) AND d.ANIOCP IS NOT NULL`)).recordset.map(x => parseInt(x.ANIOCP, 10));
+    for (const anio of anios) {
+      try {
+        const tabla = await liqSvc.tablaCP(pool, anio);
+        const rc = await pool.request().input('fechaIni', sql.Date, fechaIni).input('fechaFin', sql.Date, fechaFin).input('op', sql.Int, idOperador).input('a', sql.Decimal(4, 0), anio)
+          .query(`SELECT d.MES, d.ID_LIQUIDACION, LTRIM(RTRIM(cp.Id_Camion)) AS Camion
+                    FROM Empresa2.LiqDeta d
+                    JOIN Empresa2.Liquida l ON l.MES=d.MES AND l.ID_LIQUIDACION=d.ID_LIQUIDACION
+                    JOIN ${tabla} cp ON LTRIM(RTRIM(cp.Serie))=LTRIM(RTRIM(d.SERIE)) AND LTRIM(RTRIM(cp.CartaPorte))=LTRIM(RTRIM(d.CARTAPORTE))
+                   WHERE d.ANIOCP=@a AND l.FECHA BETWEEN @fechaIni AND @fechaFin AND (@op IS NULL OR l.ID_OPERADOR=@op)
+                   ORDER BY d.ID_LIQDETA`);
+        for (const x of rc.recordset) {
+          const c = trim(x.Camion); if (!c) continue;
+          const k = `${x.MES}|${x.ID_LIQUIDACION}`;
+          if (!camiones.has(k)) camiones.set(k, new Set());
+          camiones.get(k).add(c);
+        }
+      } catch (e) { console.error(`reportes/liquidaciones camión ${anio}:`, e.message); }
+    }
+    result.recordset.forEach(r => { r.Camion = [...(camiones.get(`${r.MES}|${r.ID_LIQUIDACION}`) || [])].join(', '); });
 
     const operador = idOperador ? (result.recordset[0] ? trim(result.recordset[0].OPERADOR) : `Id ${idOperador}`) : 'Todos los operadores';
     const workbook = construirWorkbookReporte({
