@@ -7,6 +7,7 @@ const ExcelJS = require('exceljs');
 const router = express.Router();
 const { getPool, sql } = require('../config/db');
 const { requierePermiso } = require('../middleware/permisos');
+const { generarAutorizacionTXT } = require('../services/depositos-txt');
 
 const trim = v => (v == null ? '' : String(v).trim());
 
@@ -196,6 +197,25 @@ router.get('/excel', requierePermiso('depositos.ver'), async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="Depositos_${fecha}.xlsx"`);
     await wb.xlsx.write(res);
     res.end();
+  } catch (err) {
+    if (!res.headersSent) res.status(500).json({ error: err.message }); else res.end();
+  }
+});
+
+// TXT de las solicitudes marcadas (FlagDeposito=1) del día, agrupadas por operador.
+router.get('/txt', requierePermiso('depositos.ver'), async (req, res) => {
+  try {
+    const fecha = fechaDe(req.query.fecha);
+    const central = trim(req.query.central).toUpperCase();
+    const pool = await getPool();
+    const r = await pool.request().input('f', sql.Date, fecha).input('c', sql.VarChar(3), central).query(`
+      ${SELECT_BASE}
+      WHERE Fecha=@f AND ISNULL(FlagDeposito,0)=1 AND ${CP_NO_CANCELADA} AND (@c='' OR UPPER(LTRIM(RTRIM(Serie)))=@c)
+      ORDER BY Id_DepoSol`);
+    const txt = generarAutorizacionTXT(r.recordset, CONCEPTOS, fecha.split('-').reverse().join('/'));
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="Autorizacion_Depositos_${fecha}.txt"`);
+    res.end('﻿' + txt);   // BOM para que el Bloc de notas respete los acentos
   } catch (err) {
     if (!res.headersSent) res.status(500).json({ error: err.message }); else res.end();
   }

@@ -37,6 +37,7 @@
       <div class="col-auto small text-muted" id="lblResumen"></div>
       <div class="col-auto ms-auto">
         <button class="btn btn-sm btn-success" type="button" onclick="exportar()"><i class="bi bi-file-earmark-excel"></i> Exportar autorizados a Excel</button>
+        <button class="btn btn-sm btn-secondary" type="button" onclick="crearTXT()"><i class="bi bi-file-earmark-text"></i> Crear TXT</button>
       </div>
     </div>
     <div class="row mt-2"><div class="col-md-5">
@@ -183,6 +184,7 @@ el('scrollTop').addEventListener('scroll', () => { if (el('scrollMain').scrollLe
 el('scrollMain').addEventListener('scroll', () => { if (el('scrollTop').scrollLeft !== el('scrollMain').scrollLeft) el('scrollTop').scrollLeft = el('scrollMain').scrollLeft; });
 window.addEventListener('resize', ajustarBarra);
 
+function crearTXT() { window.location = '/depositos/txt?fecha=' + encodeURIComponent(fechaActual()) + '&central=' + encodeURIComponent(el('fCentral').value); }
 function exportar() { window.location = '/depositos/excel?fecha=' + encodeURIComponent(fechaActual()) + '&central=' + encodeURIComponent(el('fCentral').value); }
 
 iniciarCols();
