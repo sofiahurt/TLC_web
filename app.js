@@ -2,7 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const session = require('express-session');
 const path = require('path');
-const { tienePermiso, requierePermiso } = require('./app/middleware/permisos');
+const { tienePermiso, requierePermiso, requireSuper } = require('./app/middleware/permisos');
 const sesiones = require('./app/services/sesiones');
 
 const app = express();
@@ -29,6 +29,7 @@ app.use((req, res, next) => {
   res.locals.central  = req.session.central  || null;
   res.locals.serie    = req.session.usuario ? req.session.usuario.serie : null;
   res.locals.isAdmin  = req.session.usuario ? !!req.session.usuario.isAdmin : false;
+  res.locals.isSuper  = req.session.usuario ? !!req.session.usuario.isSuper : false;
   res.locals.tienePermiso = clave => tienePermiso(req, clave);
   res.locals.seriesDefault = seriesDefault;   // FTLC / NCTLC / NDTLC / PTLC
   next();
@@ -59,6 +60,7 @@ app.use('/depositos',   require('./app/routes/depositos'));   // permisos deposi
 app.use('/liquidaciones', require('./app/routes/liquidaciones')); // permisos liquidaciones.* por ruta
 app.use('/incidencias', require('./app/routes/incidencias'));     // permisos incidencias.* por ruta
 app.use('/seguridad',   requierePermiso('seguridad.administrar'), require('./app/routes/seguridad'));
+app.use('/control',     requireSuper, require('./app/routes/control'));   // solo super usuario
 app.use('/usuarios',    requierePermiso('usuarios.ver'),     require('./app/routes/usuarios'));
 app.use('/centrales',   requierePermiso('centrales.ver'),  require('./app/routes/centrales'));
 app.use('/ciudades',    requierePermiso('ciudades.ver'),   require('./app/routes/ciudades'));
@@ -86,6 +88,7 @@ app.use('/utilerias',   require('./app/routes/utilerias'));
 const { RUTA_XML } = require('./app/config/storage');
 const PORT = process.env.PORT || 3000;
 sesiones.iniciar();
+require('./app/services/timbres-esquema').asegurarEsquemaTimbres().catch(e => console.error('Esquema Timbres:', e.message));
 require('./app/services/permisos-seed').asegurarPermisos();
 require('./app/services/incidencias').asegurarEsquema().catch(e => console.error('Esquema Incidencias:', e.message));
 require('./app/services/notacred-esquema').asegurarEsquemaNotaCred().catch(e => console.error('Esquema NotaCred (Moneda/TipoCambio):', e.message));

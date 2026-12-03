@@ -2,56 +2,69 @@
 
 const { sql } = require('../config/db');
 
-// ── Descuento y bitácora de timbres consumidos ─────────────────────────────
+// ── Control de timbres (Empresa2.ParamTimbre / ParamTimbreDeta) ───────────
 //
-// Compartido entre Carta Porte y Factura (parametrizado por `tipo`). Se
-// llama SOLO después de un timbrado exitoso ante el PAC — nunca antes, y
-// nunca en caso de error (no se consume crédito por un intento fallido).
+// Cada timbrado o cancelación EXITOSA ante el PAC/SAT suma 1 a TIMBRESUTIL del
+// lote vigente (TIMBRESDISP es columna calculada) y agrega una fila al detalle.
+// En modo prueba (TESTFEL) no se verifica ni se registra nada.
 //
-// Confirmado contra datos reales de Empresa2.ParamTimbreDeta: el literal de
-// `Tipo` para facturas ya usado históricamente por el sistema legado es
-// exactamente 'Factura' (13,009 filas reales). 'Traslado' para Carta Porte
-// es nuevo (el timbrado de CP no existía en el sistema legado), pero sigue
-// la misma convención de un tipo capitalizado en español.
-//
-// @param {object} pool Conexión mssql
-// @param {{tipo: 'Factura'|'Traslado', serie: string, idFacVen: string, uuid: string}} datos
-// @returns {Promise<void>}
-async function descontarTimbre(pool, { tipo, serie, idFacVen, uuid }) {
-  const vigenteRes = await pool.request()
-    .query(`SELECT TOP 1 ID_TIMBRES FROM Empresa2.ParamTimbre WHERE VIGENTE=1 AND TIMBRESUTIL>0 ORDER BY FECHA DESC`);
-  const vigente = vigenteRes.recordset[0];
-  if (!vigente) {
-    // No hay timbres disponibles para descontar. NO se revierte el timbrado
-    // (el CFDI ya está timbrado ante el SAT, es válido pase lo que pase aquí)
-    // — solo se deja de llevar la bitácora/descuento, y se registra el aviso
-    // para que el llamador decida si informarlo al usuario.
-    console.error(`descontarTimbre: no hay ningún lote de Empresa2.ParamTimbre VIGENTE con crédito disponible (tipo=${tipo}, uuid=${uuid})`);
-    return;
+// Tipo en el detalle: Factura, Pago, NotaCredito, NotaDebito, Traslado y, para
+// cancelaciones, el mismo con prefijo "Can" (CanFactura, CanPago, ...).
+
+// Estado del lote vigente: se consulta ANTES de timbrar o cancelar.
+async function estadoTimbres(pool) {
+  const r = await pool.request().query(`SELECT TOP 1 ID_TIMBRES, TIMBRESDISP, ISNULL(AVISOTIMBRES,0) AS AVISO
+    FROM Empresa2.ParamTimbre WHERE VIGENTE=1 ORDER BY FECHA DESC, ID_TIMBRES DESC`);
+  const lote = r.recordset[0];
+  if (!lote) {
+    return { bloqueado: true, aviso: false, disponibles: 0, mensaje: 'No hay un lote de timbres vigente. No se puede timbrar ni cancelar ante el SAT.' };
   }
-
-  // Nota: ULTIMAFACTIM no se toca -- es decimal y su contrato exacto (¿folio
-  // numérico de factura? ¿otra cosa?) no está confirmado, y el folio de
-  // Carta Porte ni siquiera es numérico. TIMBRESUTIL es lo único con
-  // semántica clara (crédito restante) y es lo único que se decrementa aquí.
-  await pool.request()
-    .input('id', sql.Decimal(9), vigente.ID_TIMBRES)
-    .query(`UPDATE Empresa2.ParamTimbre SET TIMBRESUTIL = TIMBRESUTIL - 1 WHERE ID_TIMBRES=@id`);
-
-  const nextRes = await pool.request()
-    .input('id', sql.Decimal(9), vigente.ID_TIMBRES)
-    .query(`SELECT ISNULL(MAX(Id_NoTimbre),0)+1 AS next FROM Empresa2.ParamTimbreDeta WHERE Id_Timbres=@id`);
-  const idNoTimbre = nextRes.recordset[0].next;
-
-  await pool.request()
-    .input('idTimbres', sql.Decimal(9), vigente.ID_TIMBRES)
-    .input('idNoTimbre', sql.Decimal(9), idNoTimbre)
-    .input('tipo', sql.VarChar(20), tipo)
-    .input('serie', sql.VarChar(20), serie || null)
-    .input('idFacVen', sql.VarChar(20), String(idFacVen))
-    .input('uuid', sql.VarChar(40), uuid)
-    .query(`INSERT INTO Empresa2.ParamTimbreDeta(Id_Timbres, Id_NoTimbre, Tipo, Serie, Id_FacVen, UUID, CodigoError, DesError)
-            VALUES(@idTimbres, @idNoTimbre, @tipo, @serie, @idFacVen, @uuid, '', '')`);
+  const disponibles = Number(lote.TIMBRESDISP);
+  if (disponibles <= 0) {
+    return { bloqueado: true, aviso: false, disponibles, mensaje: 'No quedan timbres disponibles. No se puede timbrar ni cancelar ante el SAT.' };
+  }
+  const aviso = disponibles <= Number(lote.AVISO);
+  return { bloqueado: false, aviso, disponibles, mensaje: aviso ? `Aviso: ${disponibles === 1 ? 'queda 1 timbre disponible' : `quedan ${disponibles} timbres disponibles`}.` : '' };
 }
 
-module.exports = { descontarTimbre };
+// Suma el timbre y escribe el detalle dentro de la transacción recibida, para
+// que TIMBRESUTIL y el número de filas del detalle no se separen.
+async function registrarEnTx(tx, { tipo, serie, idFacVen, uuid }) {
+  const pedido = () => new sql.Request(tx)
+    .input('tipo', sql.VarChar(20), tipo)
+    .input('uuid', sql.VarChar(255), uuid || '');
+
+  const vigente = (await pedido().query(`SELECT TOP 1 ID_TIMBRES FROM Empresa2.ParamTimbre WITH (UPDLOCK, HOLDLOCK)
+    WHERE VIGENTE=1 ORDER BY FECHA DESC, ID_TIMBRES DESC`)).recordset[0];
+  if (!vigente) throw new Error('no hay lote de timbres vigente');
+
+  // Un reenvío del PAC no debe contar dos veces el mismo documento.
+  const repetido = await pedido().query(`SELECT TOP 1 1 AS x FROM Empresa2.ParamTimbreDeta WHERE Tipo=@tipo AND UUID=@uuid AND @uuid<>''`);
+  if (repetido.recordset[0]) return false;
+
+  await pedido()
+    .input('id', sql.Decimal(7), vigente.ID_TIMBRES)
+    .input('serie', sql.VarChar(10), (serie || '').slice(0, 10) || null)
+    .input('doc', sql.VarChar(20), String(idFacVen || '').slice(0, 20))
+    .query(`INSERT INTO Empresa2.ParamTimbreDeta(Id_Timbres, Id_NoTimbre, Tipo, Serie, Id_FacVen, UUID, CodigoError, DesError)
+            SELECT @id, ISNULL(MAX(Id_NoTimbre),0)+1, @tipo, @serie, @doc, @uuid, '', ''
+              FROM Empresa2.ParamTimbreDeta WITH (UPDLOCK, HOLDLOCK) WHERE Id_Timbres=@id;
+            UPDATE Empresa2.ParamTimbre SET TIMBRESUTIL = ISNULL(TIMBRESUTIL,0) + 1 WHERE ID_TIMBRES=@id;`);
+  return true;
+}
+
+// Se llama justo después de que el PAC confirma el éxito. Nunca lanza error: el
+// CFDI ya está timbrado/cancelado ante el SAT pase lo que pase con la bitácora.
+async function registrarTimbre(pool, datos) {
+  const tx = new sql.Transaction(pool);
+  try {
+    await tx.begin();
+    await registrarEnTx(tx, datos);
+    await tx.commit();
+  } catch (err) {
+    try { await tx.rollback(); } catch (_) { /* ya cerrada */ }
+    console.error(`registrarTimbre: NO se registró el timbre (tipo=${datos.tipo}, documento=${datos.serie || ''}${datos.idFacVen}, uuid=${datos.uuid}): ${err.message}`);
+  }
+}
+
+module.exports = { estadoTimbres, registrarTimbre, registrarEnTx };

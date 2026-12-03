@@ -1,0 +1,160 @@
+<%- include('partials/header', { titulo: 'Timbres' }) %>
+<%- include('partials/sidebar') %>
+<div id="page-content">
+  <div class="d-flex align-items-center mb-3">
+    <button class="btn btn-sm btn-outline-secondary me-3 d-md-none" id="sidebarToggle"><i class="bi bi-list fs-5"></i></button>
+    <h4 class="mb-0 fw-bold flex-grow-1">Timbres</h4>
+  </div>
+  <div class="card border-0 shadow-sm mb-3 barra-filtros"><div class="card-body py-2">
+    <div class="row align-items-center g-2">
+      <div class="col-auto"><select id="searchCol" class="form-select form-select-sm"><option value="ID_TIMBRES">ID</option><option value="FECHA">Fecha</option><option value="SERIE">Serie</option></select></div>
+      <div class="col col-md-4"><input type="text" id="searchInput" class="form-control form-select-sm" placeholder="Buscar..."></div>
+      <div class="col-auto ms-auto btn-action-group">
+        <button class="btn btn-sm btn-success" onclick="openAdd()"><i class="bi bi-plus-lg"></i> Agregar</button>
+        <button class="btn btn-sm btn-primary" data-requires-selection disabled onclick="openEdit()"><i class="bi bi-pencil"></i> Editar</button>
+        <button class="btn btn-sm btn-danger" data-requires-selection disabled onclick="confirmDelete()"><i class="bi bi-trash"></i> Eliminar</button>
+      </div>
+    </div>
+  </div></div>
+  <div class="card border-0 shadow-sm mb-3"><div class="card-body p-0">
+    <div class="table-responsive"><table class="table table-hover table-sm mb-0">
+      <thead class="thead-tlc"><tr>
+        <th data-sort="ID_TIMBRES">ID <span class="sort-icon"></span></th>
+        <th data-sort="FECHA">Fecha <span class="sort-icon"></span></th>
+        <th data-sort="NOTIMBRES">No. Timbres <span class="sort-icon"></span></th>
+        <th data-sort="SERIE">Serie <span class="sort-icon"></span></th>
+        <th data-sort="FOLIOINI">Folio Inicial <span class="sort-icon"></span></th>
+        <th data-sort="TIMBRESUTIL">Utilizados <span class="sort-icon"></span></th>
+        <th data-sort="REGISTROS">En Detalle <span class="sort-icon"></span></th>
+        <th data-sort="TIMBRESDISP">Disponibles <span class="sort-icon"></span></th>
+        <th data-sort="AVISOTIMBRES">Aviso <span class="sort-icon"></span></th>
+        <th data-sort="FECHAVIGENCIA">Vigencia <span class="sort-icon"></span></th>
+        <th data-sort="VIGENTE">Estado <span class="sort-icon"></span></th>
+      </tr></thead>
+      <tbody id="tableBody"></tbody>
+    </table></div>
+  </div>
+  <div class="card-footer bg-white d-flex align-items-center justify-content-between py-2">
+    <span class="page-info" id="pageInfo"></span>
+    <div id="pagination">
+      <button class="btn btn-sm btn-outline-secondary" data-action="prev"><i class="bi bi-chevron-left"></i> Anterior</button>
+      <button class="btn btn-sm btn-outline-secondary" data-action="next">Siguiente <i class="bi bi-chevron-right"></i></button>
+    </div>
+  </div></div>
+
+  <div class="card border-0 shadow-sm" data-local-browse>
+    <div class="card-header bg-white d-flex align-items-center gap-2 flex-wrap py-2">
+      <span class="fw-semibold flex-grow-1" id="detTitulo">Detalle — selecciona un lote</span>
+      <input type="text" id="detBuscar" class="form-control form-control-sm" style="max-width:280px" placeholder="Buscar en el detalle...">
+    </div>
+    <div class="card-body p-0"><div class="table-responsive"><table class="table table-sm mb-0">
+      <thead class="thead-tlc"><tr><th>No.</th><th>Tipo</th><th>Serie</th><th>Documento</th><th>UUID</th><th>Código Error</th><th>Error</th></tr></thead>
+      <tbody id="detBody"></tbody>
+    </table></div></div>
+    <div class="card-footer bg-white d-flex align-items-center justify-content-between py-2">
+      <span class="page-info" id="detInfo"></span>
+      <div>
+        <button class="btn btn-sm btn-outline-secondary" id="detPrev" disabled><i class="bi bi-chevron-left"></i> Anterior</button>
+        <button class="btn btn-sm btn-outline-secondary" id="detNext" disabled>Siguiente <i class="bi bi-chevron-right"></i></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="frmModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered">
+  <div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="frmTitle">Lote de Timbres</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <div id="frmError" class="alert alert-danger d-none py-2 small"></div>
+      <div class="row g-3">
+        <div class="col-4"><label class="form-label fw-semibold">ID</label><input type="text" id="f_ID_TIMBRES" class="form-control" readonly placeholder="Automático"></div>
+        <div class="col-4"><label class="form-label fw-semibold">Fecha <span class="text-danger">*</span></label><input type="date" id="f_FECHA" class="form-control"></div>
+        <div class="col-4"><label class="form-label fw-semibold">No. Timbres <span class="text-danger">*</span></label><input type="number" id="f_NOTIMBRES" class="form-control" min="1"></div>
+        <div class="col-4"><label class="form-label fw-semibold">Serie</label><input type="text" id="f_SERIE" class="form-control" maxlength="10"></div>
+        <div class="col-4"><label class="form-label fw-semibold">Folio Inicial</label><input type="number" id="f_FOLIOINI" class="form-control" min="0"></div>
+        <div class="col-4"><label class="form-label fw-semibold">Aviso</label><input type="number" id="f_AVISOTIMBRES" class="form-control" min="0"></div>
+        <div class="col-4"><label class="form-label fw-semibold">Vigencia</label><input type="date" id="f_FECHAVIGENCIA" class="form-control"></div>
+        <div class="col-4"><label class="form-label fw-semibold">Utilizados</label><input type="text" id="f_TIMBRESUTIL" class="form-control" readonly></div>
+        <div class="col-12"><div class="form-check"><input type="checkbox" id="f_VIGENTE" class="form-check-input"><label class="form-check-label fw-semibold" for="f_VIGENTE">Vigente (desmarca los demás lotes)</label></div></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-bs-dismiss="modal"><i class="bi bi-x-lg"></i> Cancelar</button>
+      <button class="btn btn-primary" id="btnGuardar" onclick="guardar()"><i class="bi bi-floppy"></i> Guardar</button>
+    </div>
+  </div>
+</div></div>
+<%- include('partials/footer') %>
+<script>
+const $ = id => document.getElementById(id);
+const CAMPOS = ['ID_TIMBRES','FECHA','NOTIMBRES','SERIE','FOLIOINI','AVISOTIMBRES','FECHAVIGENCIA','TIMBRESUTIL'];
+let detLote = null, detPagina = 1, detPeticion = 0;
+
+function cargarDetalle() {
+  const peticion = ++detPeticion;
+  if (!detLote) {
+    $('detTitulo').textContent = 'Detalle — selecciona un lote';
+    $('detBody').innerHTML = ''; $('detInfo').textContent = '';
+    $('detPrev').disabled = $('detNext').disabled = true;
+    return;
+  }
+  $('detTitulo').textContent = `Detalle del lote ${detLote}`;
+  fetch(`/control/timbres/${detLote}/detalle?page=${detPagina}&q=${encodeURIComponent($('detBuscar').value)}`)
+    .then(r => r.json()).then(d => {
+      if (peticion !== detPeticion) return;   // llegó tarde: ya se pidió otra
+      if (d.error) { $('detInfo').textContent = d.error; return; }
+      detPagina = d.page;
+      $('detBody').innerHTML = d.rows;
+      $('detInfo').textContent = `Página ${d.page} de ${d.totalPages} — ${d.total} registros`;
+      $('detPrev').disabled = d.page <= 1;
+      $('detNext').disabled = d.page >= d.totalPages;
+    });
+}
+
+const browse = initBrowse({searchInput:$('searchInput'),searchColumn:$('searchCol'),tableBody:$('tableBody'),paginationEl:$('pagination'),infoEl:$('pageInfo'),fetchUrl:'/control/timbres/data',defaultSort:'ID_TIMBRES',defaultDir:'desc',
+  onLoad: () => { if (!window._selectedId) { detLote = null; cargarDetalle(); } }});
+
+$('tableBody').addEventListener('click', e => {
+  const fila = e.target.closest('tr[data-id]');
+  if (!fila) return;
+  detLote = fila.dataset.id; detPagina = 1; cargarDetalle();
+});
+$('detBuscar').addEventListener('input', debounce(() => { detPagina = 1; cargarDetalle(); }, 300));
+$('detPrev').addEventListener('click', () => { detPagina--; cargarDetalle(); });
+$('detNext').addEventListener('click', () => { detPagina++; cargarDetalle(); });
+
+let _mode = 'add';
+const modal = new bootstrap.Modal($('frmModal'));
+function abrir(titulo, datos) {
+  $('frmTitle').textContent = titulo;
+  CAMPOS.forEach(c => $('f_' + c).value = datos[c] ?? '');
+  $('f_SERIE').value = (datos.SERIE || '').trim();
+  $('f_VIGENTE').checked = Number(datos.VIGENTE) === 1;
+  $('frmError').classList.add('d-none');
+  modal.show();
+}
+function openAdd() { _mode = 'add'; abrir('Nuevo Lote de Timbres', { FECHA: new Date().toLocaleDateString('en-CA'), TIMBRESUTIL: 0, VIGENTE: 1 }); }
+function openEdit() { if (!window._selectedRow) return; _mode = 'edit'; abrir('Editar Lote de Timbres', window._selectedRow); }
+
+function enviar(url, cuerpo) {
+  return fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(cuerpo) })
+    .then(r => r.json()).catch(() => ({ error: 'Error de conexión con el servidor.' }));
+}
+function guardar() {
+  const cuerpo = { _mode, VIGENTE: $('f_VIGENTE').checked ? 1 : 0 };
+  CAMPOS.forEach(c => cuerpo[c] = $('f_' + c).value);
+  $('btnGuardar').disabled = true;
+  enviar('/control/timbres/guardar', cuerpo).then(d => {
+    $('btnGuardar').disabled = false;
+    if (d.error) { $('frmError').textContent = d.error; $('frmError').classList.remove('d-none'); return; }
+    modal.hide(); browse.load();
+  });
+}
+function confirmDelete() {
+  if (!window._selectedRow || !confirm(`¿Eliminar el lote ${window._selectedRow.ID_TIMBRES}?`)) return;
+  enviar('/control/timbres/eliminar', { ID_TIMBRES: window._selectedRow.ID_TIMBRES }).then(d => {
+    if (d.error) return alert(d.error);
+    browse.load();
+  });
+}
+</script>

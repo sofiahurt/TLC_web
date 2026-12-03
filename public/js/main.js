@@ -210,3 +210,23 @@ function openLookup(modalId, onSelect) {
     document.getElementById(modalId).removeEventListener('click', handler);
   }, { once: false });
 }
+
+// Aviso de timbres disponibles al abrir cualquier ventana de timbrado o de
+// cancelación fiscal (el bloqueo real lo hace el servidor).
+const MODALES_TIMBRE = ['timbraModal', 'timbraFacModal', 'timbraNCModal', 'timbraPagoModal',
+  'cancelarCPModal', 'cancelarFacModal', 'cancelarNCModal', 'cancelarPagoModal'];
+document.addEventListener('show.bs.modal', function (e) {
+  const modal = e.target;
+  if (!MODALES_TIMBRE.includes(modal.id)) return;
+  let caja = modal.querySelector('.aviso-timbres');
+  if (!caja) {
+    caja = document.createElement('div');
+    modal.querySelector('.modal-header').after(caja);
+  }
+  caja.className = 'aviso-timbres d-none';
+  fetch('/cfdi/timbres-estado').then(r => r.json()).then(d => {
+    if (!d.mensaje) return;
+    caja.className = `aviso-timbres alert ${d.bloqueado ? 'alert-danger' : 'alert-warning'} rounded-0 mb-0 py-2`;
+    caja.textContent = d.mensaje;
+  }).catch(() => {});
+});

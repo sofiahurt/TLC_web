@@ -23,7 +23,7 @@ const { buildCFDIPago } = require('../services/cfdi-pago');
 const { sellarXML, cargarCSD } = require('../services/cfdi-sello');
 const { timbrarConPAC, resolverConexionPAC } = require('../services/cfdi-pac');
 const { ejecutarCancelacionFiscal } = require('../services/cfdi-cancelacion');
-const { descontarTimbre } = require('../services/timbre-consumo');
+const { estadoTimbres, registrarTimbre } = require('../services/timbre-consumo');
 const { generarPDFBuffer } = require('../services/cfdi-pdf');
 const { generarPDFBufferFactura } = require('../services/factura-pdf');
 const { generarPDFBufferNotaCredito } = require('../services/notacred-pdf');
@@ -160,6 +160,19 @@ router.get('/validar', async (req, res) => {
   }
 });
 
+// ── ESTADO DE TIMBRES (aviso previo en pantalla) ─────────────────────────────
+router.get('/timbres-estado', async (req, res) => {
+  try {
+    const pool = await getPool();
+    const conexion = await resolverConexionPAC(pool, (req.session.central || '').trim());
+    if (conexion.testFel) return res.json({ bloqueado: false, aviso: false, mensaje: '' });
+    res.json(await estadoTimbres(pool));
+  } catch (err) {
+    console.error('CFDI timbres-estado error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── TIMBRAR ──────────────────────────────────────────────────────────────────
 // POST /cfdi/timbrar  { serie, cartaporte }
 router.post('/timbrar', requierePermiso('cartaporte.btn_timbrar'), async (req, res) => {
@@ -183,6 +196,11 @@ router.post('/timbrar', requierePermiso('cartaporte.btn_timbrar'), async (req, r
     // 1. Resolver a qué PAC conectarse (según TESTFEL de la Empresa)
     const conexion = await resolverConexionPAC(pool, serie);
 
+    if (!conexion.testFel) {
+      const timbres = await estadoTimbres(pool);
+      if (timbres.bloqueado) return res.json({ ok: false, error: timbres.mensaje });
+    }
+
     // 2. Armar XML
     const { xml, idCCP } = await buildCFDITraslado(serie, cartaporte, pool);
 
@@ -194,6 +212,11 @@ router.post('/timbrar', requierePermiso('cartaporte.btn_timbrar'), async (req, r
 
     if (!pacResult.exito) {
       return res.json({ ok: false, error: pacResult.mensajeError || 'El PAC rechazó el timbrado' });
+    }
+
+    // Control de timbres: se registra en cuanto el PAC confirma (no en modo prueba).
+    if (!conexion.testFel) {
+      await registrarTimbre(pool, { tipo: 'Traslado', serie, idFacVen: cartaporte, uuid: pacResult.uuid });
     }
 
     // Reenvío (307): el PAC ya tenía timbrado este comprobante. Si nuestra BD
@@ -238,12 +261,6 @@ router.post('/timbrar', requierePermiso('cartaporte.btn_timbrar'), async (req, r
     const rutaSellado = path.join(RUTA_XML, `CP_${cartaporte}_sellado.xml`);
     if (fs.existsSync(rutaSellado)) fs.unlinkSync(rutaSellado);
 
-    // 7. Descuento/bitácora de timbres — solo fuera de modo prueba (un timbrado
-    //    de prueba no debe consumir crédito real de Empresa2.ParamTimbre).
-    if (!conexion.testFel) {
-      await descontarTimbre(pool, { tipo: 'Traslado', serie, idFacVen: cartaporte, uuid: pacResult.uuid });
-    }
-
     res.json({
       ok:      true,
       mensaje: `Carta Porte timbrada correctamente${conexion.testFel ? ' (modo prueba)' : ''}. UUID: ${pacResult.uuid}`,
@@ -281,6 +298,11 @@ router.post('/timbrar-factura', requierePermiso('facturas.btn_timbrar'), async (
     const central = (req.session.central || '').trim();
     const conexion = await resolverConexionPAC(pool, central);
 
+    if (!conexion.testFel) {
+      const timbres = await estadoTimbres(pool);
+      if (timbres.bloqueado) return res.json({ ok: false, error: timbres.mensaje });
+    }
+
     // 2. Armar XML
     const { xml, idCCP } = await buildCFDIFactura(idNoFactura, serieFacKey, central, pool);
 
@@ -302,6 +324,11 @@ router.post('/timbrar-factura', requierePermiso('facturas.btn_timbrar'), async (
 
     if (!pacResult.exito) {
       return res.json({ ok: false, error: pacResult.mensajeError || 'El PAC rechazó el timbrado' });
+    }
+
+    // Control de timbres: se registra en cuanto el PAC confirma (no en modo prueba).
+    if (!conexion.testFel) {
+      await registrarTimbre(pool, { tipo: 'Factura', serie: serieFacKey, idFacVen: String(idNoFactura), uuid: pacResult.uuid });
     }
 
     // Reenvío (307): igual manejo que Carta Porte — si ya hay UUID local para
@@ -334,11 +361,6 @@ router.post('/timbrar-factura', requierePermiso('facturas.btn_timbrar'), async (
     fs.writeFileSync(path.join(RUTA_XML, `${nombreBase}_${sufijoArchivo}.xml`), pacResult.xmlTimbrado, 'utf8');
     const rutaSellado = path.join(RUTA_XML, `${nombreBase}_sellado.xml`);
     if (fs.existsSync(rutaSellado)) fs.unlinkSync(rutaSellado);
-
-    // 7. Descuento/bitácora de timbres — solo fuera de modo prueba.
-    if (!conexion.testFel) {
-      await descontarTimbre(pool, { tipo: 'Factura', serie: serieFacKey, idFacVen: String(idNoFactura), uuid: pacResult.uuid });
-    }
 
     res.json({
       ok:      true,
@@ -379,6 +401,11 @@ router.post('/timbrar-notacredito', requierePermiso('notacred.btn_timbrar'), asy
     const central = (req.session.central || '').trim();
     const conexion = await resolverConexionPAC(pool, central);
 
+    if (!conexion.testFel) {
+      const timbres = await estadoTimbres(pool);
+      if (timbres.bloqueado) return res.json({ ok: false, error: timbres.mensaje });
+    }
+
     // 2. Armar XML
     const { xml } = await buildCFDINotaCredito(tipo, serieKey, idNotaCredito, central, pool);
 
@@ -394,6 +421,11 @@ router.post('/timbrar-notacredito', requierePermiso('notacred.btn_timbrar'), asy
     const pacResult = await timbrarConPAC(xmlSellado, conexion);
     if (!pacResult.exito) {
       return res.json({ ok: false, error: pacResult.mensajeError || 'El PAC rechazó el timbrado' });
+    }
+
+    // Control de timbres: se registra en cuanto el PAC confirma (no en modo prueba).
+    if (!conexion.testFel) {
+      await registrarTimbre(pool, { tipo: tipo === 'NC' ? 'NotaCredito' : 'NotaDebito', serie: serieKey, idFacVen: String(idNotaCredito), uuid: pacResult.uuid });
     }
 
     // Reenvío (307) — mismo manejo que Carta Porte/Factura.
@@ -415,11 +447,6 @@ router.post('/timbrar-notacredito', requierePermiso('notacred.btn_timbrar'), asy
     fs.writeFileSync(path.join(RUTA_XML, `${nombreBase}_${sufijoArchivo}.xml`), pacResult.xmlTimbrado, 'utf8');
     const rutaSellado = path.join(RUTA_XML, `${nombreBase}_sellado.xml`);
     if (fs.existsSync(rutaSellado)) fs.unlinkSync(rutaSellado);
-
-    // 7. Descuento/bitácora de timbres — solo fuera de modo prueba.
-    if (!conexion.testFel) {
-      await descontarTimbre(pool, { tipo: tipo === 'NC' ? 'NotaCredito' : 'NotaDebito', serie: serieKey, idFacVen: String(idNotaCredito), uuid: pacResult.uuid });
-    }
 
     res.json({
       ok: true,
@@ -468,7 +495,7 @@ router.post('/cancelar-notacredito', requierePermiso('notacred.btn_cancelar'), a
 
     const cancelacion = await ejecutarCancelacionFiscal(pool, central, {
       uuid, rfcEmisor: (emp.RFC || '').trim(), rfcReceptor, total: Number(nc.ImporteTotal || 0).toFixed(2), motivo, folioSustitucion,
-    });
+    }, { tipo: tipo === 'NC' ? 'NotaCredito' : 'NotaDebito', serie: serieKey, idFacVen: String(idNotaCredito) });
     if (cancelacion.resultado !== 'exito') {
       return res.json({ ok: false, pendiente: cancelacion.resultado === 'pendiente', error: cancelacion.mensaje });
     }
@@ -553,7 +580,7 @@ router.post('/cancelar-cartaporte', requierePermiso('cartaporte.btn_cancelar'), 
         // criterio ya usado para el QR de Carta Porte.
         total: '0.00',
         motivo, folioSustitucion,
-      });
+      }, { tipo: 'Traslado', serie, idFacVen: cartaporte });
       if (cancelacion.resultado !== 'exito') {
         return res.json({ ok: false, pendiente: cancelacion.resultado === 'pendiente', error: cancelacion.mensaje });
       }
@@ -621,7 +648,7 @@ router.post('/cancelar-factura', requierePermiso('facturas.btn_cancelar'), async
 
       const cancelacion = await ejecutarCancelacionFiscal(pool, central, {
         uuid, rfcEmisor: (emp.RFC || '').trim(), rfcReceptor, total: Number(fac.TOTAL || 0).toFixed(2), motivo, folioSustitucion,
-      });
+      }, { tipo: 'Factura', serie: serieFacKey, idFacVen: String(idNoFactura) });
       if (cancelacion.resultado !== 'exito') {
         return res.json({ ok: false, pendiente: cancelacion.resultado === 'pendiente', error: cancelacion.mensaje });
       }
@@ -908,6 +935,11 @@ router.post('/timbrar-pago', requierePermiso('pagos.btn_timbrar'), async (req, r
     const central = (req.session.central || '').trim();
     const conexion = await resolverConexionPAC(pool, central);
 
+    if (!conexion.testFel) {
+      const timbres = await estadoTimbres(pool);
+      if (timbres.bloqueado) return res.json({ ok: false, error: timbres.mensaje });
+    }
+
     // 2. Armar XML (requiere que las Facturas/ND relacionadas ya estén timbradas)
     const { xml } = await buildCFDIPago(idNoPago, central, pool);
 
@@ -924,6 +956,11 @@ router.post('/timbrar-pago', requierePermiso('pagos.btn_timbrar'), async (req, r
     const pacResult = await timbrarConPAC(xmlSellado, conexion);
     if (!pacResult.exito) {
       return res.json({ ok: false, error: pacResult.mensajeError || 'El PAC rechazó el timbrado' });
+    }
+
+    // Control de timbres: se registra en cuanto el PAC confirma (no en modo prueba).
+    if (!conexion.testFel) {
+      await registrarTimbre(pool, { tipo: 'Pago', serie: null, idFacVen: String(idNoPago), uuid: pacResult.uuid });
     }
 
     // Reenvío (307) — mismo manejo que Carta Porte/Factura/Notas de Crédito.
@@ -946,12 +983,6 @@ router.post('/timbrar-pago', requierePermiso('pagos.btn_timbrar'), async (req, r
     fs.writeFileSync(path.join(RUTA_XML, `${nombreBase}_${sufijoArchivo}.xml`), pacResult.xmlTimbrado, 'utf8');
     const rutaSellado = path.join(RUTA_XML, `${nombreBase}_sellado.xml`);
     if (fs.existsSync(rutaSellado)) fs.unlinkSync(rutaSellado);
-
-    // 7. Descuento/bitácora de timbres — solo fuera de modo prueba. 'Pago' ya
-    // es el literal histórico real en Empresa2.ParamTimbreDeta (238 filas).
-    if (!conexion.testFel) {
-      await descontarTimbre(pool, { tipo: 'Pago', serie: null, idFacVen: String(idNoPago), uuid: pacResult.uuid });
-    }
 
     res.json({
       ok: true,
@@ -995,7 +1026,7 @@ router.post('/cancelar-pago', requierePermiso('pagos.btn_cancelar'), async (req,
     // ya usado para Carta Porte (Total="0.00" fiscal en comprobantes tipo "T").
     const cancelacion = await ejecutarCancelacionFiscal(pool, central, {
       uuid, rfcEmisor: (emp.RFC || '').trim(), rfcReceptor, total: '0.00', motivo, folioSustitucion,
-    });
+    }, { tipo: 'Pago', serie: null, idFacVen: String(idNoPago) });
     if (cancelacion.resultado !== 'exito') {
       return res.json({ ok: false, pendiente: cancelacion.resultado === 'pendiente', error: cancelacion.mensaje });
     }

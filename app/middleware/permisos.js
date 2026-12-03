@@ -64,4 +64,10 @@ function requierePermiso(clave) {
   };
 }
 
-module.exports = { cargarPermisos, tienePermiso, requierePermiso, conProteccionAdmin };
+// Solo el super usuario (app/config/super-usuario.js). isAdmin NO basta.
+function requireSuper(req, res, next) {
+  if (req.session.usuario && req.session.usuario.isSuper) return next();
+  res.status(403).send('No tiene permiso para acceder a este módulo.');
+}
+
+module.exports = { cargarPermisos, tienePermiso, requierePermiso, requireSuper, conProteccionAdmin };

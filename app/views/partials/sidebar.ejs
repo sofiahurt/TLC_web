@@ -153,6 +153,18 @@
       </div>
     </div>
     <% } %>
+
+    <% if (typeof isSuper !== 'undefined' && isSuper) { %>
+    <div class="sidebar-group" data-group="control">
+      <div class="sidebar-section sidebar-toggle">
+        <span>Control de Sistema</span>
+        <i class="bi bi-chevron-down sidebar-chevron"></i>
+      </div>
+      <div class="sidebar-group-body">
+        <a href="/control/timbres" class="sidebar-link <%= modulo==='timbres' ?'active':'' %>"><i class="bi bi-postage"></i> Timbres</a>
+      </div>
+    </div>
+    <% } %>
   </div>
 
   <div class="p-2 border-top border-secondary">

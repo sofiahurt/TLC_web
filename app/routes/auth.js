@@ -3,6 +3,7 @@ const router = express.Router();
 const { getPool, sql } = require('../config/db');
 const { cargarPermisos } = require('../middleware/permisos');
 const sesiones = require('../services/sesiones');
+const superUsuario = require('../config/super-usuario');
 
 // Login page
 router.get('/login', (req, res) => {
@@ -18,6 +19,15 @@ router.get('/login', (req, res) => {
 router.post('/login', async (req, res) => {
   const { nombre, password } = req.body;
   try {
+    // Super usuario: se valida contra el entorno, nunca contra la base.
+    if (superUsuario.esNombreSuper(nombre)) {
+      if (!superUsuario.passwordValido(password)) {
+        return res.render('login', { error: 'Usuario o contraseña incorrectos' });
+      }
+      req.session.usuario = superUsuario.datosSesion();
+      await sesiones.registrarEntrada(req, req.session.usuario);
+      return res.redirect('/seleccionar-anio');
+    }
     const pool = await getPool();
     const result = await pool.request()
       .input('nombre', sql.Char(80), nombre)

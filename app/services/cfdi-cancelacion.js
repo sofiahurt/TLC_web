@@ -12,6 +12,7 @@
 
 const { resolverConexionPAC } = require('./cfdi-pac');
 const { cargarCSD } = require('./cfdi-sello');
+const { estadoTimbres, registrarTimbre } = require('./timbre-consumo');
 const { cancelarConPAC } = require('./cfdi-pac');
 
 /**
@@ -20,6 +21,7 @@ const { cancelarConPAC } = require('./cfdi-pac');
  * @param {object} pool Conexión mssql
  * @param {string} central Serie/central activa (para resolver Empresa/CSD/conexión PAC)
  * @param {{uuid: string, rfcEmisor: string, rfcReceptor: string, total: string|number, motivo: string, folioSustitucion?: string}} datos
+ * @param {{tipo: string, serie: string|null, idFacVen: string}} documento Para el control de timbres
  * @returns {Promise<{
  *   resultado: 'exito'|'pendiente'|'error',
  *   mensaje: string,
@@ -27,8 +29,13 @@ const { cancelarConPAC } = require('./cfdi-pac');
  *   pacResult: object,
  * }>}
  */
-async function ejecutarCancelacionFiscal(pool, central, datos) {
+async function ejecutarCancelacionFiscal(pool, central, datos, documento) {
   const conexion = await resolverConexionPAC(pool, central);
+
+  if (!conexion.testFel) {
+    const timbres = await estadoTimbres(pool);
+    if (timbres.bloqueado) return { resultado: 'error', mensaje: timbres.mensaje, acuseXml: null, pacResult: null };
+  }
   const { emp } = await cargarCSD(central, pool);
 
   const pacResult = await cancelarConPAC(
@@ -38,6 +45,10 @@ async function ejecutarCancelacionFiscal(pool, central, datos) {
   );
 
   if (pacResult.exito) {
+    // La cancelación aceptada también consume un timbre.
+    if (!conexion.testFel) {
+      await registrarTimbre(pool, { ...documento, tipo: `Can${documento.tipo}`, uuid: datos.uuid });
+    }
     return { resultado: 'exito', mensaje: 'Cancelación aceptada por el SAT.', acuseXml: pacResult.acuseXml || null, pacResult };
   }
 
