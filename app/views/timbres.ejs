@@ -7,7 +7,7 @@
   </div>
   <div class="card border-0 shadow-sm mb-3 barra-filtros"><div class="card-body py-2">
     <div class="row align-items-center g-2">
-      <div class="col-auto"><select id="searchCol" class="form-select form-select-sm"><option value="ID_TIMBRES">ID</option><option value="FECHA">Fecha</option><option value="SERIE">Serie</option></select></div>
+      <div class="col-auto"><select id="searchCol" class="form-select form-select-sm"><option value="ID_TIMBRES">ID</option><option value="FECHA">Fecha</option></select></div>
       <div class="col col-md-4"><input type="text" id="searchInput" class="form-control form-select-sm" placeholder="Buscar..."></div>
       <div class="col-auto ms-auto btn-action-group">
         <button class="btn btn-sm btn-success" onclick="openAdd()"><i class="bi bi-plus-lg"></i> Agregar</button>
@@ -22,8 +22,6 @@
         <th data-sort="ID_TIMBRES">ID <span class="sort-icon"></span></th>
         <th data-sort="FECHA">Fecha <span class="sort-icon"></span></th>
         <th data-sort="NOTIMBRES">No. Timbres <span class="sort-icon"></span></th>
-        <th data-sort="SERIE">Serie <span class="sort-icon"></span></th>
-        <th data-sort="FOLIOINI">Folio Inicial <span class="sort-icon"></span></th>
         <th data-sort="TIMBRESUTIL">Utilizados <span class="sort-icon"></span></th>
         <th data-sort="REGISTROS">En Detalle <span class="sort-icon"></span></th>
         <th data-sort="TIMBRESDISP">Disponibles <span class="sort-icon"></span></th>
@@ -70,8 +68,6 @@
         <div class="col-4"><label class="form-label fw-semibold">ID</label><input type="text" id="f_ID_TIMBRES" class="form-control" readonly placeholder="Automático"></div>
         <div class="col-4"><label class="form-label fw-semibold">Fecha <span class="text-danger">*</span></label><input type="date" id="f_FECHA" class="form-control"></div>
         <div class="col-4"><label class="form-label fw-semibold">No. Timbres <span class="text-danger">*</span></label><input type="number" id="f_NOTIMBRES" class="form-control" min="1"></div>
-        <div class="col-4"><label class="form-label fw-semibold">Serie</label><input type="text" id="f_SERIE" class="form-control" maxlength="10"></div>
-        <div class="col-4"><label class="form-label fw-semibold">Folio Inicial</label><input type="number" id="f_FOLIOINI" class="form-control" min="0"></div>
         <div class="col-4"><label class="form-label fw-semibold">Aviso</label><input type="number" id="f_AVISOTIMBRES" class="form-control" min="0"></div>
         <div class="col-4"><label class="form-label fw-semibold">Vigencia</label><input type="date" id="f_FECHAVIGENCIA" class="form-control"></div>
         <div class="col-4"><label class="form-label fw-semibold">Utilizados</label><input type="text" id="f_TIMBRESUTIL" class="form-control" readonly></div>
@@ -87,7 +83,7 @@
 <%- include('partials/footer') %>
 <script>
 const $ = id => document.getElementById(id);
-const CAMPOS = ['ID_TIMBRES','FECHA','NOTIMBRES','SERIE','FOLIOINI','AVISOTIMBRES','FECHAVIGENCIA','TIMBRESUTIL'];
+const CAMPOS = ['ID_TIMBRES','FECHA','NOTIMBRES','AVISOTIMBRES','FECHAVIGENCIA','TIMBRESUTIL'];
 let detLote = null, detPagina = 1, detPeticion = 0;
 
 function cargarDetalle() {
@@ -128,7 +124,6 @@ const modal = new bootstrap.Modal($('frmModal'));
 function abrir(titulo, datos) {
   $('frmTitle').textContent = titulo;
   CAMPOS.forEach(c => $('f_' + c).value = datos[c] ?? '');
-  $('f_SERIE').value = (datos.SERIE || '').trim();
   $('f_VIGENTE').checked = Number(datos.VIGENTE) === 1;
   $('frmError').classList.add('d-none');
   modal.show();

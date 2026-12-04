@@ -46,8 +46,7 @@ const TIPOS_NUMERICOS = ['moneda', 'numero', 'entero'];
 // 1-2), encabezados sombreados de amarillo con autofiltro (fila 4), datos
 // desde la fila 5, y fila de totales opcional. Reutilizada por todos los
 // reportes de este módulo para que se vean y se comporten igual. ──────────
-function construirWorkbookReporte({ nombreHoja, titulo, subtitulo, columnas, filas, columnasTotales }) {
-  const workbook = new ExcelJS.Workbook();
+function construirWorkbookReporte({ nombreHoja, titulo, subtitulo, columnas, filas, columnasTotales, workbook = new ExcelJS.Workbook() }) {
   const sheet = workbook.addWorksheet(nombreHoja);
   const numCols = columnas.length;
   const FILA_ENCABEZADOS = 4;
@@ -499,3 +498,4 @@ router.get('/liquidaciones/excel', requierePermiso('reportes.liquidaciones.ver')
 });
 
 module.exports = router;
+module.exports.construirWorkbookReporte = construirWorkbookReporte;

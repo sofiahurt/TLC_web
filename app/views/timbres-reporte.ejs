@@ -1,0 +1,88 @@
+<%- include('partials/header', { titulo: 'Reporte de Timbres' }) %>
+<%- include('partials/sidebar') %>
+<div id="page-content">
+  <div class="d-flex align-items-center mb-3">
+    <button class="btn btn-sm btn-outline-secondary me-3 d-md-none" id="sidebarToggle"><i class="bi bi-list fs-5"></i></button>
+    <h4 class="mb-0 fw-bold flex-grow-1">Reporte de Timbres</h4>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-header bg-white fw-semibold py-2">Periodos (lotes)</div>
+    <div class="card-body p-0"><div class="table-responsive" style="max-height:260px"><table class="table table-hover table-sm mb-0">
+      <thead class="thead-tlc"><tr><th><input type="checkbox" id="chkTodos" class="form-check-input" title="Todos"></th><th>Lote</th><th>Fecha</th><th>Vigencia</th><th>Timbres</th><th>Estado</th></tr></thead>
+      <tbody id="lotesBody"></tbody>
+    </table></div></div>
+    <div class="card-footer bg-white d-flex align-items-center gap-3 flex-wrap py-2">
+      <div class="form-check mb-0"><input type="checkbox" id="chkDetalle" class="form-check-input"><label class="form-check-label" for="chkDetalle">Incluir detalle</label></div>
+      <span id="repError" class="text-danger small flex-grow-1"></span>
+      <button class="btn btn-sm btn-primary ms-auto" id="btnVer"><i class="bi bi-eye"></i> Ver en pantalla</button>
+      <button class="btn btn-sm btn-success" id="btnExcel"><i class="bi bi-file-earmark-excel"></i> Excel</button>
+    </div>
+  </div>
+
+  <div id="resultado" class="d-none">
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white fw-semibold py-2">Totales</div>
+      <div class="card-body p-0"><div class="table-responsive"><table class="table table-sm mb-0">
+        <thead class="thead-tlc"><tr><th>Lote</th><th>Fecha</th><th>Vigencia</th><th class="text-end">No. Timbres</th><th class="text-end">Utilizados</th><th class="text-end">En Detalle</th><th class="text-end">Disponibles</th><th class="text-end">Aviso</th><th>Estado</th></tr></thead>
+        <tbody id="totBody"></tbody>
+        <tfoot id="totPie" class="fw-bold"></tfoot>
+      </table></div></div>
+    </div>
+    <div class="card border-0 shadow-sm d-none" id="cardDetalle">
+      <div class="card-header bg-white fw-semibold py-2" id="detTitulo">Detalle</div>
+      <div class="card-body p-0"><div class="table-responsive" style="max-height:60vh"><table class="table table-sm mb-0">
+        <thead class="thead-tlc"><tr><th>Lote</th><th>No.</th><th>Tipo</th><th>Serie</th><th>Documento</th><th>UUID</th><th>Código Error</th><th>Error</th></tr></thead>
+        <tbody id="detBody"></tbody>
+      </table></div></div>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const num = v => Number(v || 0).toLocaleString('es-MX');
+const td = (v, cls = '') => `<td class="${cls}">${esc(v)}</td>`;
+const marcados = () => [...document.querySelectorAll('.chk-lote:checked')].map(c => c.value);
+
+fetch('/control/timbres/reporte/lotes').then(r => r.json()).then(d => {
+  if (d.error) { $('repError').textContent = d.error; return; }
+  $('lotesBody').innerHTML = d.lotes.map(l => `<tr>
+    <td><input type="checkbox" class="form-check-input chk-lote" value="${esc(l.ID_TIMBRES)}" ${l.ESTADO === 'Vigente' ? 'checked' : ''}></td>
+    ${td(l.ID_TIMBRES)}${td(l.FECHA)}${td(l.FECHAVIGENCIA)}${td(num(l.NOTIMBRES))}${td(l.ESTADO)}</tr>`).join('');
+});
+$('chkTodos').addEventListener('change', e => document.querySelectorAll('.chk-lote').forEach(c => c.checked = e.target.checked));
+
+function parametros() {
+  $('repError').textContent = '';
+  const ids = marcados();
+  if (!ids.length) { $('repError').textContent = 'Selecciona al menos un lote.'; return null; }
+  return `ids=${ids.join(',')}&detalle=${$('chkDetalle').checked ? 1 : 0}`;
+}
+$('btnExcel').addEventListener('click', () => {
+  const q = parametros();
+  if (q) window.location = '/control/timbres/reporte/excel?' + q;
+});
+$('btnVer').addEventListener('click', () => {
+  const q = parametros();
+  if (!q) return;
+  $('btnVer').disabled = true;
+  fetch('/control/timbres/reporte/data?' + q).then(r => r.json())
+    .catch(() => ({ error: 'Error de conexión con el servidor.' }))
+    .then(d => {
+      $('btnVer').disabled = false;
+      if (d.error) { $('repError').textContent = d.error; return; }
+      $('resultado').classList.remove('d-none');
+      $('totBody').innerHTML = d.lotes.map(l => `<tr>${td(l.ID_TIMBRES)}${td(l.FECHA)}${td(l.FECHAVIGENCIA)}
+        ${['NOTIMBRES','TIMBRESUTIL','REGISTROS','TIMBRESDISP','AVISOTIMBRES'].map(c => td(num(l[c]), 'text-end')).join('')}${td(l.ESTADO)}</tr>`).join('');
+      const suma = c => num(d.lotes.reduce((s, l) => s + Number(l[c] || 0), 0));
+      $('totPie').innerHTML = `<tr><td colspan="3">Totales</td>${['NOTIMBRES','TIMBRESUTIL','REGISTROS','TIMBRESDISP'].map(c => td(suma(c), 'text-end')).join('')}<td colspan="2"></td></tr>`;
+      $('cardDetalle').classList.toggle('d-none', !d.detalle);
+      if (d.detalle) {
+        $('detTitulo').textContent = `Detalle — ${num(d.detalle.length)} registros`;
+        $('detBody').innerHTML = d.detalle.map(r => `<tr>${['Id_Timbres','Id_NoTimbre','Tipo','Serie','Id_FacVen','UUID','CodigoError','DesError'].map(c => td(r[c], c === 'UUID' ? 'small' : '')).join('')}</tr>`).join('');
+      }
+    });
+});
+</script>

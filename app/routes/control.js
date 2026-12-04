@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const { getPool, sql } = require('../config/db');
 const { browseQuery } = require('../config/browse');
+const { construirWorkbookReporte } = require('./reportes');
 
 const trim = v => (v == null ? '' : String(v).trim());
 const esc = v => trim(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,7 +15,7 @@ router.get('/timbres', (req, res) => res.render('timbres', { usuario: req.sessio
 
 router.get('/timbres/data', async (req, res) => {
   try {
-    const columnas = ['ID_TIMBRES', 'FECHA', 'NOTIMBRES', 'SERIE', 'FOLIOINI', 'TIMBRESUTIL', 'TIMBRESDISP', 'AVISOTIMBRES', 'FECHAVIGENCIA', 'VIGENTE'];
+    const columnas = ['ID_TIMBRES', 'FECHA', 'NOTIMBRES', 'TIMBRESUTIL', 'TIMBRESDISP', 'AVISOTIMBRES', 'FECHAVIGENCIA', 'VIGENTE'];
     const conteo = '(SELECT COUNT(*) FROM Empresa2.ParamTimbreDeta d WHERE d.Id_Timbres=ParamTimbre.ID_TIMBRES) AS REGISTROS';
     const data = await browseQuery({ table: 'Empresa2.ParamTimbre', columns: [...columnas, conteo], searchableCols: [...columnas, 'REGISTROS'], req });
     const rows = data.rows.map(r => {
@@ -23,8 +24,6 @@ router.get('/timbres/data', async (req, res) => {
         ${celda('ID_TIMBRES', r.ID_TIMBRES)}
         ${celda('FECHA', fecha(r.FECHA))}
         ${celda('NOTIMBRES', r.NOTIMBRES)}
-        ${celda('SERIE', r.SERIE)}
-        ${celda('FOLIOINI', r.FOLIOINI)}
         ${celda('TIMBRESUTIL', r.TIMBRESUTIL)}
         ${celda('REGISTROS', r.REGISTROS, Number(r.REGISTROS) !== Number(r.TIMBRESUTIL || 0) ? `<span class="badge bg-danger" title="No cuadra con Utilizados">${r.REGISTROS}</span>` : undefined)}
         ${celda('TIMBRESDISP', r.TIMBRESDISP, bajo ? `<span class="badge bg-warning text-dark">${r.TIMBRESDISP}</span>` : undefined)}
@@ -68,12 +67,10 @@ router.post('/timbres/guardar', async (req, res) => {
   const id = entero(b.ID_TIMBRES);
   const numero = entero(b.NOTIMBRES);
   const aviso = entero(b.AVISOTIMBRES || '0');
-  const folio = entero(b.FOLIOINI || '0');
   const vigente = b.VIGENTE ? 1 : 0;
   if (!alta && id === null) return res.status(400).json({ error: 'Falta el lote a editar.' });
   if (!numero) return res.status(400).json({ error: 'El número de timbres es requerido.' });
   if (aviso === null || aviso > 99999) return res.status(400).json({ error: 'El aviso no es válido.' });
-  if (folio === null) return res.status(400).json({ error: 'El folio inicial no es válido.' });
   if (!trim(b.FECHA)) return res.status(400).json({ error: 'La fecha es requerida.' });
 
   let tx;
@@ -96,15 +93,13 @@ router.post('/timbres/guardar', async (req, res) => {
       .input('id', sql.Decimal(7), idLote)
       .input('fecha', sql.VarChar(10), trim(b.FECHA))
       .input('numero', sql.Decimal(7), numero)
-      .input('serie', sql.Char(10), trim(b.SERIE).toUpperCase())
-      .input('folio', sql.Decimal(7), folio)
       .input('aviso', sql.Decimal(5), aviso)
       .input('vigencia', sql.VarChar(10), trim(b.FECHAVIGENCIA) || null)
       .input('vigente', sql.TinyInt, vigente)
       .query(alta
-        ? `INSERT INTO Empresa2.ParamTimbre(ID_TIMBRES, FECHA, NOTIMBRES, SERIE, FOLIOINI, TIMBRESUTIL, AVISOTIMBRES, ULTIMAFACTIM, FECHAVIGENCIA, VIGENTE)
-           VALUES(@id, @fecha, @numero, @serie, @folio, 0, @aviso, 0, @vigencia, @vigente)`
-        : `UPDATE Empresa2.ParamTimbre SET FECHA=@fecha, NOTIMBRES=@numero, SERIE=@serie, FOLIOINI=@folio,
+        ? `INSERT INTO Empresa2.ParamTimbre(ID_TIMBRES, FECHA, NOTIMBRES, TIMBRESUTIL, AVISOTIMBRES, ULTIMAFACTIM, FECHAVIGENCIA, VIGENTE)
+           VALUES(@id, @fecha, @numero, 0, @aviso, 0, @vigencia, @vigente)`
+        : `UPDATE Empresa2.ParamTimbre SET FECHA=@fecha, NOTIMBRES=@numero,
              AVISOTIMBRES=@aviso, FECHAVIGENCIA=@vigencia, VIGENTE=@vigente
            WHERE ID_TIMBRES=@id AND ISNULL(TIMBRESUTIL,0)<=@numero`);
     if (!r.rowsAffected[0]) {
@@ -130,6 +125,87 @@ router.post('/timbres/eliminar', async (req, res) => {
     if (!r.rowsAffected[0]) return res.status(400).json({ error: 'No se puede eliminar: el lote tiene timbres registrados en el detalle.' });
     res.json({ ok: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ── Reporte de timbres: uno o varios lotes (periodos), totales y detalle ──
+
+const SQL_LOTES = `SELECT p.ID_TIMBRES, CONVERT(varchar(10), p.FECHA, 103) AS FECHA,
+    CONVERT(varchar(10), p.FECHAVIGENCIA, 103) AS FECHAVIGENCIA, p.NOTIMBRES, ISNULL(p.TIMBRESUTIL,0) AS TIMBRESUTIL,
+    (SELECT COUNT(*) FROM Empresa2.ParamTimbreDeta d WHERE d.Id_Timbres=p.ID_TIMBRES) AS REGISTROS,
+    p.TIMBRESDISP, p.AVISOTIMBRES, CASE WHEN p.VIGENTE=1 THEN 'Vigente' ELSE 'Cerrado' END AS ESTADO
+  FROM Empresa2.ParamTimbre p`;
+
+const COLUMNAS_LOTES = [
+  { header: 'Lote',        campo: 'ID_TIMBRES',    tipo: 'texto',  ancho: 10 },
+  { header: 'Fecha',       campo: 'FECHA',         tipo: 'fecha' },
+  { header: 'Vigencia',    campo: 'FECHAVIGENCIA', tipo: 'fecha' },
+  { header: 'No. Timbres', campo: 'NOTIMBRES',     tipo: 'entero' },
+  { header: 'Utilizados',  campo: 'TIMBRESUTIL',   tipo: 'entero' },
+  { header: 'En Detalle',  campo: 'REGISTROS',     tipo: 'entero' },
+  { header: 'Disponibles', campo: 'TIMBRESDISP',   tipo: 'entero' },
+  { header: 'Aviso',       campo: 'AVISOTIMBRES',  tipo: 'entero' },
+  { header: 'Estado',      campo: 'ESTADO',        tipo: 'texto' },
+];
+const COLUMNAS_DETALLE = [
+  { header: 'Lote',        campo: 'Id_Timbres',  tipo: 'texto', ancho: 10 },
+  { header: 'No.',         campo: 'Id_NoTimbre', tipo: 'entero', ancho: 10 },
+  { header: 'Tipo',        campo: 'Tipo',        tipo: 'texto', ancho: 18 },
+  { header: 'Serie',       campo: 'Serie',       tipo: 'texto', ancho: 12 },
+  { header: 'Documento',   campo: 'Id_FacVen',   tipo: 'texto' },
+  { header: 'UUID',        campo: 'UUID',        tipo: 'texto', ancho: 40 },
+  { header: 'Código Error', campo: 'CodigoError', tipo: 'texto' },
+  { header: 'Error',       campo: 'DesError',    tipo: 'texto', ancho: 30 },
+];
+
+// ids = "1,2,15"
+async function datosReporte(query) {
+  const ids = [...new Set(trim(query.ids).split(',').map(entero).filter(v => v !== null))].slice(0, 500);
+  if (!ids.length) throw Object.assign(new Error('Selecciona al menos un lote.'), { status: 400 });
+  const pool = await getPool();
+  const pedido = () => {
+    const r = pool.request();
+    ids.forEach((id, i) => r.input('id' + i, sql.Decimal(7), id));
+    return r;
+  };
+  const lista = ids.map((_, i) => '@id' + i).join(',');
+  const lotes = (await pedido().query(`${SQL_LOTES} WHERE p.ID_TIMBRES IN (${lista}) ORDER BY p.ID_TIMBRES`)).recordset;
+  const detalle = query.detalle === '1'
+    ? (await pedido().query(`SELECT Id_Timbres, Id_NoTimbre, Tipo, Serie, Id_FacVen, UUID, CodigoError, DesError
+        FROM Empresa2.ParamTimbreDeta WHERE Id_Timbres IN (${lista}) ORDER BY Id_Timbres, Id_NoTimbre`)).recordset
+    : null;
+  return { lotes, detalle };
+}
+
+router.get('/timbres/reporte', (req, res) => res.render('timbres-reporte', { usuario: req.session.usuario, modulo: 'timbres-reporte' }));
+
+router.get('/timbres/reporte/lotes', async (req, res) => {
+  try {
+    const pool = await getPool();
+    res.json({ lotes: (await pool.request().query(`${SQL_LOTES} ORDER BY p.ID_TIMBRES DESC`)).recordset });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.get('/timbres/reporte/data', async (req, res) => {
+  try { res.json(await datosReporte(req.query)); }
+  catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+
+router.get('/timbres/reporte/excel', async (req, res) => {
+  try {
+    const { lotes, detalle } = await datosReporte(req.query);
+    const subtitulo = `Lotes: ${lotes.map(l => l.ID_TIMBRES).join(', ')}`;
+    const workbook = construirWorkbookReporte({
+      nombreHoja: 'Totales', titulo: 'Reporte de Timbres', subtitulo, columnas: COLUMNAS_LOTES, filas: lotes,
+      columnasTotales: ['No. Timbres', 'Utilizados', 'En Detalle', 'Disponibles'],
+    });
+    if (detalle) {
+      construirWorkbookReporte({ workbook, nombreHoja: 'Detalle', titulo: 'Detalle de Timbres', subtitulo, columnas: COLUMNAS_DETALLE, filas: detalle });
+    }
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="Timbres_${new Date().toLocaleDateString('en-CA')}.xlsx"`);
+    await workbook.xlsx.write(res);
+    res.end();
+  } catch (err) { res.status(err.status || 500).send(err.message); }
 });
 
 module.exports = router;
