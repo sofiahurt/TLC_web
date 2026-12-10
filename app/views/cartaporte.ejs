@@ -1898,6 +1898,28 @@ function openLkProdServ() {
     });
 }
 
+// Clave tecleada a mano: se busca exacta en el catálogo y se copia la descripción,
+// igual que al elegirla con la lupa. Si no existe, la descripción queda vacía.
+function completarClaveSAT(idClave, idDesc, url, campoClave, campoDesc) {
+  const input = document.getElementById(idClave);
+  input.addEventListener('change', () => {
+    const clave = input.value.trim().toUpperCase();
+    input.value = clave;
+    document.getElementById(idDesc).value = '';
+    if (!clave) return;
+    fetch(url + '?exacto=1&q=' + encodeURIComponent(clave)).then(r => r.json()).then(d => {
+      const row = (d.rows || [])[0];
+      if (input.value.trim().toUpperCase() !== clave) return;   // ya cambió otra vez
+      if (row) {
+        input.value = (row[campoClave] || '').trim();
+        document.getElementById(idDesc).value = (row[campoDesc] || '').trim();
+      }
+    }).catch(() => {});
+  });
+}
+completarClaveSAT('m_BienesTransp', 'm_Descripcion', '/cartaporte/lookup/prodserv', 'c_ProdServ', 'Descripcion_SAT');
+completarClaveSAT('m_ClaveUnidad', 'm_Unidad', '/cartaporte/lookup/claveunidad', 'c_Unidad', 'Unidad');
+
 function openLkClaveUnidad() {
   openGenericLookup('Clave de unidad (c_ClaveUnidad)', ['Clave', 'Unidad'],
     '/cartaporte/lookup/claveunidad', {}, row => {

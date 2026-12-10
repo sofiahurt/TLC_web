@@ -8,7 +8,7 @@
   <div class="card border-0 shadow-sm mb-3 barra-filtros"><div class="card-body py-2">
     <div class="row align-items-center g-2">
       <div class="col-auto"><select id="searchCol" class="form-select form-select-sm">
-        <option value="MARCA">Marca</option><option value="PLACA">Placa</option><option value="ID_CAMION">ID</option><option value="TIPO">Tipo</option><option value="OPERADOR">Operador</option>
+        <option value="MARCA">Marca</option><option value="PLACA">Placa</option><option value="ID_CAMION">ECO</option><option value="TIPO">Tipo</option><option value="OPERADOR">Operador</option>
       </select></div>
       <div class="col col-md-4"><input type="text" id="searchInput" class="form-control form-select-sm" placeholder="Buscar..."></div>
       <div class="col-auto ms-auto btn-action-group">
@@ -21,7 +21,7 @@
   <div class="card border-0 shadow-sm"><div class="card-body p-0">
     <div class="table-responsive"><table class="table table-hover table-sm mb-0">
       <thead class="thead-tlc"><tr>
-        <th data-sort="ID_CAMION">ID <span class="sort-icon"></span></th>
+        <th data-sort="ID_CAMION">ECO <span class="sort-icon"></span></th>
         <th data-sort="MARCA">Marca <span class="sort-icon"></span></th>
         <th data-sort="PLACA">Placa <span class="sort-icon"></span></th>
         <th data-sort="TIPO">Tipo <span class="sort-icon"></span></th>
@@ -41,47 +41,48 @@
 </div>
 
 <!-- Modal Formulario -->
-<div class="modal fade" id="frmModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-xl">
+<div class="modal fade" id="frmModal" tabindex="-1" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered modal-xl">
   <div class="modal-content">
-    <div class="modal-header"><h5 class="modal-title" id="frmTitle">Camión</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-header"><h5 class="modal-title" id="frmTitle">Camión</h5><button class="btn-close" onclick="cancelar()"></button></div>
     <div class="modal-body">
       <div id="frmError" class="alert alert-danger d-none py-2 small"></div>
+      <div class="row g-3 pb-3 mb-3 border-bottom">
+        <div class="col-md-2"><label class="form-label fw-semibold">ECO <span class="text-danger">*</span></label><input type="text" id="f_ID_CAMION" class="form-control text-end text-uppercase" maxlength="10"></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Marca</label><input type="text" id="f_MARCA" class="form-control" maxlength="20"></div>
+        <div class="col-md-3"><label class="form-label fw-semibold">Placa</label><input type="text" id="f_PLACA" class="form-control text-uppercase" maxlength="8"></div>
+        <div class="col-md-3"><label class="form-label fw-semibold">Año</label><input type="text" id="f_ANIOMODELO" class="form-control" maxlength="10"></div>
+      </div>
+      <h6 class="fw-bold text-secondary mb-2">Generales</h6>
       <div class="row g-3">
-        <div class="col-md-2"><label class="form-label fw-semibold">ID <span class="text-danger">*</span></label><input type="text" id="f_ID_CAMION" class="form-control" maxlength="10"></div>
-        <div class="col-md-2"><label class="form-label fw-semibold">Tipo</label><input type="text" id="f_TIPO" class="form-control" maxlength="20"></div>
-        <div class="col-md-2"><label class="form-label fw-semibold">C. Subtipo</label><input type="text" id="f_C_SUBTIPO" class="form-control" maxlength="7"></div>
-        <div class="col-md-3"><label class="form-label fw-semibold">Subtipo</label><input type="text" id="f_SUBTIPO" class="form-control" maxlength="100"></div>
-        <div class="col-md-3"><label class="form-label fw-semibold">Marca</label><input type="text" id="f_MARCA" class="form-control" maxlength="20"></div>
-        <div class="col-md-2"><label class="form-label fw-semibold">Placa</label><input type="text" id="f_PLACA" class="form-control" maxlength="8"></div>
-        <div class="col-md-2"><label class="form-label fw-semibold">Año Modelo</label><input type="text" id="f_ANIOMODELO" class="form-control" maxlength="10"></div>
-        <div class="col-md-4"><label class="form-label fw-semibold">Aseguradora</label><input type="text" id="f_NOMASEG" class="form-control" maxlength="100"></div>
-        <div class="col-md-4"><label class="form-label fw-semibold">Póliza</label><input type="text" id="f_NUMPOLIZA" class="form-control" maxlength="40"></div>
-        <!-- Operador Lookup -->
-        <div class="col-md-5">
-          <label class="form-label fw-semibold">Operador</label>
-          <div class="input-group">
-            <input type="hidden" id="f_ID_OPERADOR">
-            <input type="text" id="f_OPERADOR" class="form-control" placeholder="Seleccionar..." readonly>
-            <button class="btn btn-outline-secondary" type="button" onclick="openLookupOpe()"><i class="bi bi-search"></i></button>
-          </div>
-        </div>
-        <div class="col-md-3"><label class="form-label fw-semibold">Descripción</label><input type="text" id="f_DESCRIPCION" class="form-control" maxlength="40"></div>
-        <div class="col-md-2"><label class="form-label fw-semibold">No. Caja</label><input type="text" id="f_NOCAJA" class="form-control" maxlength="8"></div>
-        <div class="col-md-2"><label class="form-label fw-semibold">No. Caja 2</label><input type="text" id="f_NOCAJA2" class="form-control" maxlength="8"></div>
-        <div class="col-md-2"><label class="form-label fw-semibold">Rendimiento</label><input type="number" id="f_RENDIMIENTO" class="form-control" step="0.01"></div>
-        <div class="col-md-2"><label class="form-label fw-semibold">Pago/Km</label><input type="number" id="f_PAGOKILOMETRO" class="form-control" step="0.01"></div>
-        <div class="col-md-2"><label class="form-label fw-semibold">Pago/Viaje</label><input type="number" id="f_PAGOVIAJE" class="form-control" step="0.01"></div>
-        <div class="col-md-2"><label class="form-label fw-semibold">Peso Bruto</label><input type="number" id="f_PESOBRUTOVEHICULAR" class="form-control" step="0.01"></div>
-        <div class="col-md-2"><label class="form-label fw-semibold">Subtipo Rem.</label><input type="text" id="f_SUBTIPOREM" class="form-control" maxlength="10"></div>
-        <div class="col-md-2"><label class="form-label fw-semibold">Config. Veh.</label><input type="text" id="f_CONFIGVEHICULAR" class="form-control" maxlength="10"></div>
-        <div class="col-md-2"><label class="form-label fw-semibold">Perm. SCT</label><input type="text" id="f_PERMSCT" class="form-control" maxlength="10"></div>
-        <div class="col-md-4"><label class="form-label fw-semibold">Núm. Permiso SCT</label><input type="text" id="f_NUMPERMISOSCT" class="form-control" maxlength="50"></div>
-        <div class="col-md-2 d-flex align-items-end"><div class="form-check"><input type="checkbox" id="f_FLAGRENTA" class="form-check-input"><label class="form-check-label fw-semibold" for="f_FLAGRENTA">Renta</label></div></div>
+        <div class="col-md-2"><label class="form-label fw-semibold">Tipo</label><select id="f_TIPO" class="form-select"><option value="Tracto">Tracto</option><option value="Remolque">Remolque</option></select></div>
+        <div class="col-md-2"><label class="form-label fw-semibold">No. Caja</label>
+          <div class="input-group"><input type="text" id="f_NOCAJA" class="form-control text-uppercase" maxlength="8"><button class="btn btn-outline-secondary" type="button" id="lk_NOCAJA"><i class="bi bi-search"></i></button></div></div>
+        <div class="col-md-2"><label class="form-label fw-semibold">Peso Bruto</label><input type="number" id="f_PESOBRUTOVEHICULAR" class="form-control text-end" step="0.01" min="0"></div>
+        <div class="col-md-6"><label class="form-label fw-semibold">Descripción</label><input type="text" id="f_DESCRIPCION" class="form-control" maxlength="40"></div>
+        <div class="col-md-2"><label class="form-label fw-semibold">C. Subtipo</label>
+          <div class="input-group"><input type="text" id="f_C_SUBTIPO" class="form-control text-uppercase" maxlength="7"><button class="btn btn-outline-secondary" type="button" id="lk_C_SUBTIPO"><i class="bi bi-search"></i></button></div></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Subtipo de remolque</label><input type="text" id="f_SUBTIPO" class="form-control bg-light" readonly tabindex="-1"></div>
+        <div class="col-md-2"><label class="form-label fw-semibold">Config. Vehicular</label>
+          <div class="input-group"><input type="text" id="f_CONFIGVEHICULAR" class="form-control text-uppercase" maxlength="10"><button class="btn btn-outline-secondary" type="button" id="lk_CONFIGVEHICULAR"><i class="bi bi-search"></i></button></div></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Descripción configuración</label><input type="text" id="d_CONFIG" class="form-control bg-light" readonly tabindex="-1"></div>
+        <div class="col-md-2"><label class="form-label fw-semibold">Perm. SCT</label>
+          <div class="input-group"><input type="text" id="f_PERMSCT" class="form-control text-uppercase" maxlength="10"><button class="btn btn-outline-secondary" type="button" id="lk_PERMSCT"><i class="bi bi-search"></i></button></div></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Tipo de permiso</label><input type="text" id="d_PERMSCT" class="form-control bg-light" readonly tabindex="-1"></div>
+        <div class="col-md-6"><label class="form-label fw-semibold">Núm. Permiso SCT</label><input type="text" id="f_NUMPERMISOSCT" class="form-control" maxlength="50"></div>
+        <div class="col-md-6"><label class="form-label fw-semibold">Aseguradora</label><input type="text" id="f_NOMASEG" class="form-control" maxlength="100"></div>
+        <div class="col-md-6"><label class="form-label fw-semibold">Núm. Póliza</label><input type="text" id="f_NUMPOLIZA" class="form-control" maxlength="40"></div>
+        <div class="col-md-2"><label class="form-label fw-semibold">No. Operador</label>
+          <div class="input-group"><input type="number" id="f_ID_OPERADOR" class="form-control text-end" min="1"><button class="btn btn-outline-secondary" type="button" onclick="openLookupOpe()"><i class="bi bi-search"></i></button></div></div>
+        <div class="col-md-4"><label class="form-label fw-semibold">Operador</label><input type="text" id="f_OPERADOR" class="form-control bg-success-subtle" readonly tabindex="-1"></div>
+        <div class="col-md-2"><label class="form-label fw-semibold">Rendimiento</label><input type="number" id="f_RENDIMIENTO" class="form-control text-end" step="0.01" min="0"></div>
+        <div class="col-md-2"><label class="form-label fw-semibold">Pago Kilómetro</label><input type="number" id="f_PAGOKILOMETRO" class="form-control text-end" step="0.01" min="0"></div>
+        <div class="col-md-2"><label class="form-label fw-semibold">ó Pago Viaje</label><input type="number" id="f_PAGOVIAJE" class="form-control text-end" step="0.01" min="0"></div>
+        <div class="col-12"><div class="form-check"><input type="checkbox" id="f_FLAGRENTA" class="form-check-input"><label class="form-check-label fw-semibold" for="f_FLAGRENTA">Camión en Renta</label></div></div>
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-secondary" data-bs-dismiss="modal"><i class="bi bi-x-lg"></i> Cancelar</button>
-      <button class="btn btn-primary" onclick="guardar()"><i class="bi bi-floppy"></i> Guardar</button>
+      <button class="btn btn-secondary" onclick="cancelar()"><i class="bi bi-x-lg"></i> Cancelar</button>
+      <button class="btn btn-primary" id="btnGuardar" onclick="guardar()"><i class="bi bi-floppy"></i> Guardar</button>
     </div>
   </div>
 </div></div>
@@ -102,24 +103,117 @@
   </div>
 </div></div>
 
+<!-- Lookup de catálogos (subtipo, configuración, permiso, cajas) -->
+<div class="modal fade modal-lookup" id="lookupCat" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-lg">
+  <div class="modal-content">
+    <div class="modal-header py-2"><h6 class="modal-title" id="lkCatTitulo">Seleccionar</h6><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <input type="text" id="lkCatQ" class="form-control form-control-sm mb-2" placeholder="Buscar...">
+      <table class="table table-hover table-sm"><thead class="table-secondary"><tr><th>Clave</th><th>Descripción</th></tr></thead>
+      <tbody id="lkCatBody"></tbody></table>
+      <div class="d-flex justify-content-between align-items-center">
+        <span id="lkCatInfo" class="small text-muted"></span>
+        <div><button class="btn btn-sm btn-outline-secondary" id="lkCatPrev">‹</button> <button class="btn btn-sm btn-outline-secondary" id="lkCatNext">›</button></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
 <%- include('partials/footer') %>
 <script>
-const browse=initBrowse({searchInput:document.getElementById('searchInput'),searchColumn:document.getElementById('searchCol'),tableBody:document.getElementById('tableBody'),paginationEl:document.getElementById('pagination'),infoEl:document.getElementById('pageInfo'),fetchUrl:'/camiones/data'});
-let _mode='add';const modal=new bootstrap.Modal(document.getElementById('frmModal'));
-const txtFlds=['ID_CAMION','TIPO','C_SUBTIPO','SUBTIPO','MARCA','PLACA','ANIOMODELO','NOMASEG','NUMPOLIZA','DESCRIPCION','NOCAJA','NOCAJA2','SUBTIPOREM','CONFIGVEHICULAR','PERMSCT','NUMPERMISOSCT'];
-const numFlds=['RENDIMIENTO','PAGOKILOMETRO','PAGOVIAJE','PESOBRUTOVEHICULAR'];
-function clearForm(){[...txtFlds,...numFlds].forEach(f=>document.getElementById('f_'+f).value='');document.getElementById('f_OPERADOR').value='';document.getElementById('f_ID_OPERADOR').value='';document.getElementById('f_FLAGRENTA').checked=false;}
-function openAdd(){_mode='add';document.getElementById('frmTitle').textContent='Nuevo Camión';clearForm();document.getElementById('f_ID_CAMION').readOnly=false;document.getElementById('frmError').classList.add('d-none');modal.show();}
-function openEdit(){if(!window._selectedRow)return;_mode='edit';const r=window._selectedRow;document.getElementById('frmTitle').textContent='Editar Camión';clearForm();document.getElementById('f_ID_CAMION').value=r.ID_CAMION;document.getElementById('f_TIPO').value=r.TIPO||'';document.getElementById('f_SUBTIPO').value=r.SUBTIPO||'';document.getElementById('f_MARCA').value=r.MARCA||'';document.getElementById('f_PLACA').value=r.PLACA||'';document.getElementById('f_OPERADOR').value=r.OPERADOR||'';document.getElementById('f_ID_OPERADOR').value=r.ID_OPERADOR||'';document.getElementById('f_DESCRIPCION').value=r.DESCRIPCION||'';document.getElementById('f_FLAGRENTA').checked=r.FLAGRENTA=='1';document.getElementById('f_ID_CAMION').readOnly=true;document.getElementById('frmError').classList.add('d-none');modal.show();}
-function getBody(){const b={_mode};txtFlds.forEach(f=>b[f]=document.getElementById('f_'+f).value);numFlds.forEach(f=>b[f]=document.getElementById('f_'+f).value);b.OPERADOR=document.getElementById('f_OPERADOR').value;b.ID_OPERADOR=document.getElementById('f_ID_OPERADOR').value;b.FLAGRENTA=document.getElementById('f_FLAGRENTA').checked?1:0;return b;}
-function guardar(){const id=document.getElementById('f_ID_CAMION').value.trim(),errEl=document.getElementById('frmError');if(!id){errEl.textContent='ID es requerido.';errEl.classList.remove('d-none');return;}fetch('/camiones/guardar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(getBody())}).then(r=>r.json()).then(d=>{if(d.error){errEl.textContent=d.error;errEl.classList.remove('d-none');return;}modal.hide();browse.load();});}
-function confirmDelete(){if(!window._selectedRow)return;if(!confirm(`¿Eliminar camión "${window._selectedRow.ID_CAMION}"?`))return;fetch('/camiones/eliminar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ID_CAMION:window._selectedRow.ID_CAMION})}).then(r=>r.json()).then(d=>{if(!d.error)browse.load();});}
-// Lookup operadores
-let lkOpePage=1;const lkOpeModal=new bootstrap.Modal(document.getElementById('lookupOpe'));
-function openLookupOpe(){lkOpePage=1;document.getElementById('lkOpeQ').value='';loadLkOpe();lkOpeModal.show();}
-function loadLkOpe(){fetch(`/camiones/lookup/operadores?q=${encodeURIComponent(document.getElementById('lkOpeQ').value)}&page=${lkOpePage}`).then(r=>r.json()).then(d=>{document.getElementById('lkOpeBody').innerHTML=d.rows.map(r=>`<tr data-id="${r.ID_OPERADOR}" data-ope="${(r.OPERADOR||'').trim()}" style="cursor:pointer"><td>${r.ID_OPERADOR}</td><td>${(r.OPERADOR||'').trim()}</td><td>${(r.RFC||'').trim()}</td></tr>`).join('');document.getElementById('lkOpeInfo').textContent=`Pág ${d.page}/${d.totalPages}`;document.getElementById('lkOpePrev').disabled=d.page<=1;document.getElementById('lkOpeNext').disabled=d.page>=d.totalPages;});}
-document.getElementById('lkOpeQ').addEventListener('input',debounce(()=>{lkOpePage=1;loadLkOpe();},300));
-document.getElementById('lkOpePrev').addEventListener('click',()=>{if(lkOpePage>1){lkOpePage--;loadLkOpe();}});
-document.getElementById('lkOpeNext').addEventListener('click',()=>{lkOpePage++;loadLkOpe();});
-document.getElementById('lkOpeBody').addEventListener('click',e=>{const row=e.target.closest('tr[data-id]');if(!row)return;document.getElementById('f_ID_OPERADOR').value=row.dataset.id;document.getElementById('f_OPERADOR').value=row.dataset.ope;lkOpeModal.hide();});
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const browse=initBrowse({searchInput:$('searchInput'),searchColumn:$('searchCol'),tableBody:$('tableBody'),paginationEl:$('pagination'),infoEl:$('pageInfo'),fetchUrl:'/camiones/data'});
+let _mode='add';const modal=new bootstrap.Modal($('frmModal'));
+const CAMPOS=['ID_CAMION','MARCA','PLACA','ANIOMODELO','TIPO','NOCAJA','PESOBRUTOVEHICULAR','DESCRIPCION','C_SUBTIPO','CONFIGVEHICULAR','PERMSCT','NUMPERMISOSCT','NOMASEG','NUMPOLIZA','ID_OPERADOR','RENDIMIENTO','PAGOKILOMETRO','PAGOVIAJE'];
+const DESCRIPCIONES=['f_SUBTIPO','d_CONFIG','d_PERMSCT','f_OPERADOR'];
+let _original='';   // para preguntar al cancelar si hubo cambios
+
+// Remolque: sin caja (se evalúa al cambiar y al cargar)
+function aplicarTipo(){const rem=$('f_TIPO').value==='Remolque';$('f_NOCAJA').disabled=$('lk_NOCAJA').disabled=rem;if(rem)$('f_NOCAJA').value='';}
+$('f_TIPO').addEventListener('change',aplicarTipo);
+
+function getBody(){const b={_mode};CAMPOS.forEach(f=>b[f]=$('f_'+f).value.trim());b.FLAGRENTA=$('f_FLAGRENTA').checked?1:0;return b;}
+function mostrarError(t){$('frmError').textContent=t;$('frmError').classList.toggle('d-none',!t);}
+function llenar(d){
+  CAMPOS.forEach(f=>$('f_'+f).value=d[f]??'');
+  $('f_TIPO').value=d.TIPO==='Remolque'?'Remolque':'Tracto';
+  $('f_SUBTIPO').value=d.SUBTIPO||'';$('d_CONFIG').value=d.DESC_CONFIG||'';$('d_PERMSCT').value='';$('f_OPERADOR').value=d.OPERADOR||'';
+  $('f_FLAGRENTA').checked=Number(d.FLAGRENTA)===1;
+  aplicarTipo();mostrarError('');
+  if(d.PERMSCT)completar('PERMSCT',true);
+  _original=JSON.stringify(getBody());
+}
+function openAdd(){_mode='add';$('frmTitle').textContent='Nuevo Camión';llenar({TIPO:'Tracto'});$('f_ID_CAMION').readOnly=false;modal.show();}
+function openEdit(){
+  if(!window._selectedRow)return;
+  fetch('/camiones/registro/'+encodeURIComponent(window._selectedRow.ID_CAMION)).then(r=>r.json()).then(d=>{
+    if(d.error)return alert(d.error);
+    _mode='edit';$('frmTitle').textContent='Editar Camión';llenar(d);$('f_ID_CAMION').readOnly=true;modal.show();
+  }).catch(()=>alert('Error de conexión con el servidor.'));
+}
+function cancelar(){if(JSON.stringify(getBody())!==_original&&!confirm('¿Descartar los cambios?'))return;modal.hide();}
+function guardar(){
+  if(!$('f_ID_CAMION').value.trim())return mostrarError('El ECO es requerido.');
+  $('btnGuardar').disabled=true;
+  fetch('/camiones/guardar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(getBody())})
+    .then(r=>r.json()).catch(()=>({error:'Error de conexión con el servidor.'}))
+    .then(d=>{$('btnGuardar').disabled=false;if(d.error)return mostrarError(d.error);modal.hide();browse.load();});
+}
+function confirmDelete(){if(!window._selectedRow)return;if(!confirm(`¿Eliminar camión "${window._selectedRow.ID_CAMION}"?`))return;fetch('/camiones/eliminar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ID_CAMION:window._selectedRow.ID_CAMION})}).then(r=>r.json()).then(d=>{if(d.error)return alert(d.error);browse.load();});}
+
+// ── Catálogos: lupa, o clave tecleada (si no existe se abre el selector) ──
+const CATALOGOS={
+  C_SUBTIPO:{url:'/camiones/lookup/subtipo',titulo:'Subtipo de remolque (c_SubTipoRem)',desc:'f_SUBTIPO'},
+  CONFIGVEHICULAR:{url:'/camiones/lookup/config',titulo:'Configuración vehicular (c_ConfigAutotransporte)',desc:'d_CONFIG'},
+  PERMSCT:{url:'/camiones/lookup/permiso',titulo:'Tipo de permiso SCT (c_TipoPermiso)',desc:'d_PERMSCT'},
+  NOCAJA:{url:'/camiones/lookup/cajas',titulo:'Seleccionar caja (remolques)',desc:null},
+};
+let lkCampo=null,lkPage=1;const lkModal=new bootstrap.Modal($('lookupCat'));
+function abrirLookup(campo,q){lkCampo=campo;lkPage=1;$('lkCatTitulo').textContent=CATALOGOS[campo].titulo;$('lkCatQ').value=q||'';cargarLookup();lkModal.show();}
+function cargarLookup(){
+  fetch(`${CATALOGOS[lkCampo].url}?q=${encodeURIComponent($('lkCatQ').value)}&page=${lkPage}`).then(r=>r.json()).then(d=>{
+    $('lkCatBody').innerHTML=(d.rows||[]).map(r=>`<tr data-clave="${esc(r.clave)}" data-desc="${esc(r.descripcion)}" style="cursor:pointer"><td>${esc(r.clave)}</td><td>${esc(r.descripcion)}</td></tr>`).join('')||'<tr><td colspan="2" class="text-muted">Sin resultados</td></tr>';
+    $('lkCatInfo').textContent=`Pág ${d.page}/${d.totalPages}`;$('lkCatPrev').disabled=d.page<=1;$('lkCatNext').disabled=d.page>=d.totalPages;
+  });
+}
+function asignar(campo,clave,desc){$('f_'+campo).value=clave;const c=CATALOGOS[campo];if(c.desc)$(c.desc).value=desc;}
+// silencioso: al cargar un registro solo completa la descripción, no abre el selector
+function completar(campo,silencioso){
+  const c=CATALOGOS[campo],clave=$('f_'+campo).value.trim().toUpperCase();
+  $('f_'+campo).value=clave;if(c.desc)$(c.desc).value='';
+  if(!clave)return;
+  fetch(`${c.url}?exacto=1&q=${encodeURIComponent(clave)}`).then(r=>r.json()).then(d=>{
+    if($('f_'+campo).value.trim().toUpperCase()!==clave)return;
+    const row=(d.rows||[])[0];
+    if(row)asignar(campo,row.clave,row.descripcion);
+    else if(!silencioso)abrirLookup(campo,clave);
+  });
+}
+Object.keys(CATALOGOS).forEach(campo=>{
+  $('lk_'+campo).addEventListener('click',()=>abrirLookup(campo,''));
+  $('f_'+campo).addEventListener('change',()=>completar(campo,false));
+});
+$('lkCatQ').addEventListener('input',debounce(()=>{lkPage=1;cargarLookup();},300));
+$('lkCatPrev').addEventListener('click',()=>{if(lkPage>1){lkPage--;cargarLookup();}});
+$('lkCatNext').addEventListener('click',()=>{lkPage++;cargarLookup();});
+$('lkCatBody').addEventListener('click',e=>{const row=e.target.closest('tr[data-clave]');if(!row)return;asignar(lkCampo,row.dataset.clave,row.dataset.desc);lkModal.hide();});
+
+// ── Operadores ──
+let lkOpePage=1;const lkOpeModal=new bootstrap.Modal($('lookupOpe'));
+function openLookupOpe(q){lkOpePage=1;$('lkOpeQ').value=q||'';loadLkOpe();lkOpeModal.show();}
+function loadLkOpe(){fetch(`/camiones/lookup/operadores?q=${encodeURIComponent($('lkOpeQ').value)}&page=${lkOpePage}`).then(r=>r.json()).then(d=>{$('lkOpeBody').innerHTML=d.rows.map(r=>`<tr data-id="${r.ID_OPERADOR}" data-ope="${esc((r.OPERADOR||'').trim())}" style="cursor:pointer"><td>${r.ID_OPERADOR}</td><td>${esc((r.OPERADOR||'').trim())}</td><td>${esc((r.RFC||'').trim())}</td></tr>`).join('');$('lkOpeInfo').textContent=`Pág ${d.page}/${d.totalPages}`;$('lkOpePrev').disabled=d.page<=1;$('lkOpeNext').disabled=d.page>=d.totalPages;});}
+$('lkOpeQ').addEventListener('input',debounce(()=>{lkOpePage=1;loadLkOpe();},300));
+$('lkOpePrev').addEventListener('click',()=>{if(lkOpePage>1){lkOpePage--;loadLkOpe();}});
+$('lkOpeNext').addEventListener('click',()=>{lkOpePage++;loadLkOpe();});
+$('lkOpeBody').addEventListener('click',e=>{const row=e.target.closest('tr[data-id]');if(!row)return;$('f_ID_OPERADOR').value=row.dataset.id;$('f_OPERADOR').value=row.dataset.ope;lkOpeModal.hide();});
+$('f_ID_OPERADOR').addEventListener('change',()=>{
+  const id=$('f_ID_OPERADOR').value.trim();$('f_OPERADOR').value='';
+  if(!id)return;
+  fetch('/camiones/lookup/operadores?id='+encodeURIComponent(id)).then(r=>r.json()).then(d=>{
+    if($('f_ID_OPERADOR').value.trim()!==id)return;
+    const row=(d.rows||[])[0];
+    if(row)$('f_OPERADOR').value=(row.OPERADOR||'').trim();else{$('f_ID_OPERADOR').value='';openLookupOpe('');}
+  });
+});
 </script>

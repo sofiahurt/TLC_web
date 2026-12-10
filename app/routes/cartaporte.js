@@ -352,8 +352,9 @@ router.get('/lookup/prodserv', (req, res) => {
     const q = (req.query.q || '').trim();
     const page = Math.max(1, parseInt(req.query.page) || 1);
     const db = getSatDb();
-    const like = q ? `%${q}%` : '%';
-    const where = 'WHERE c_claveprodserv LIKE :like OR descripcion LIKE :like';
+    // exacto=1: clave tecleada a mano en el formulario de mercancía
+    const like = req.query.exacto === '1' ? q : (q ? `%${q}%` : '%');
+    const where = req.query.exacto === '1' ? 'WHERE c_claveprodserv = :like' : 'WHERE c_claveprodserv LIKE :like OR descripcion LIKE :like';
     const total = db.prepare(`SELECT COUNT(*) AS total FROM sat_ProdServ ${where}`).get({ like }).total;
     const offset = (page - 1) * 10;
     const rows = db.prepare(
@@ -369,8 +370,8 @@ router.get('/lookup/claveunidad', (req, res) => {
     const q = (req.query.q || '').trim();
     const page = Math.max(1, parseInt(req.query.page) || 1);
     const db = getSatDb();
-    const like = q ? `%${q}%` : '%';
-    const where = 'WHERE c_claveunidad LIKE :like OR nombre LIKE :like';
+    const like = req.query.exacto === '1' ? q : (q ? `%${q}%` : '%');
+    const where = req.query.exacto === '1' ? 'WHERE c_claveunidad = :like' : 'WHERE c_claveunidad LIKE :like OR nombre LIKE :like';
     const total = db.prepare(`SELECT COUNT(*) AS total FROM sat_Unidad ${where}`).get({ like }).total;
     const offset = (page - 1) * 10;
     const rows = db.prepare(
