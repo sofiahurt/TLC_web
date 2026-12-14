@@ -5,7 +5,7 @@ const { sql } = require('../config/db');
 const { serieFiscal } = require('../config/empresa-serie');
 const { buildComplementoCartaPorte } = require('./cfdi-traslado');
 const { fmt, fmtDec, isoFechaHora, agregarConcepto, IVA_TASA } = require('./cfdi-utils');
-const { CLAVE_PRODSERV_APOYO, DESCRIPCION_APOYO, esMultipartidaConCP, esPartidaDeApoyo } = require('./factura-conceptos');
+const { CLAVE_PRODSERV_APOYO, DESCRIPCION_APOYO, esMultipartidaConCP, esPartidaDeApoyo, conTextoAdicional, textoAdicionalResumen } = require('./factura-conceptos');
 
 // Base de la retención de una partida (como el sistema Clarion: flete + kilómetros + paradas; aquí también la renta,
 // que es el núcleo alternativo al flete). Los demás conceptos (casetas, maniobras, otros...) solo llevan IVA.
@@ -140,7 +140,7 @@ async function buildCFDIFactura(idNoFactura, serieFac, centralOperativo, pool) {
     const r = agregarConcepto(conceptosNode, {
       claveProdServ: '78141500',
       claveUnidad:   'E48',
-      descripcion:   fac.Descripcion,
+      descripcion:   conTextoAdicional(fac.Descripcion, textoAdicionalResumen(lineas)),
       subtotal:      fac.SubTotal,
       iva:           parseFloat(fac.IVA) || 0,
       reten:         parseFloat(fac.Retencion) || 0,
@@ -159,7 +159,7 @@ async function buildCFDIFactura(idNoFactura, serieFac, centralOperativo, pool) {
       const r = agregarConcepto(conceptosNode, {
         claveProdServ: apoyo ? CLAVE_PRODSERV_APOYO : l.C_CLAVEPRODSERV,
         claveUnidad:   (apoyo && !fmt(l.C_CLAVEUNIDAD)) ? 'E48' : l.C_CLAVEUNIDAD,
-        descripcion:   apoyo ? DESCRIPCION_APOYO : (l.DESCRIPCION || `CARTA PORTE ${fmt(l.CARTAPORTE)}`),
+        descripcion:   conTextoAdicional(apoyo ? DESCRIPCION_APOYO : (l.DESCRIPCION || `CARTA PORTE ${fmt(l.CARTAPORTE)}`), l.TEXTOADD),
         subtotal:      l.SUBTOTAL,
         iva:           parseFloat(l.IVA) || 0,
         reten:         parseFloat(l.RETEN) || 0,

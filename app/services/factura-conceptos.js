@@ -16,4 +16,27 @@ const esMultipartidaConCP = (fac, lineas) => parseInt(fac && fac.IncluirCP) === 
 // ¿La partida en la posición `idx` (0 = primera) es un concepto de apoyo?
 const esPartidaDeApoyo = (fac, lineas, idx) => esMultipartidaConCP(fac, lineas) && idx > 0;
 
-module.exports = { CLAVE_PRODSERV_APOYO, DESCRIPCION_APOYO, esMultipartidaConCP, esPartidaDeApoyo };
+// ── Texto adicional del detalle (FacDeta.TEXTOADD) ──
+// Va pegado a la descripción del concepto, tanto en el XML como en el PDF. En el XML se usa un
+// espacio como separador (un salto de línea dentro de un atributo XML lo normalizan los lectores a
+// espacio y cambiaría la cadena original); el PDF puede usar salto de línea.
+const textoLimpio = (v, sep) => (v == null ? '' : String(v)).trim().split(/\s*[\r\n]+\s*/).filter(Boolean).join(sep);
+
+function conTextoAdicional(descripcion, textoAdd, sep = ' ') {
+  const base = (descripcion == null ? '' : String(descripcion)).trim();
+  const extra = textoLimpio(textoAdd, sep);
+  return extra ? (base ? `${base}${sep}${extra}` : extra) : base;
+}
+
+// Modo "Un Concepto": no hay una partida por concepto, así que se agregan los textos adicionales
+// de todas las partidas (sin repetir) a la descripción de la factura.
+function textoAdicionalResumen(lineas, sep = ' ') {
+  const vistos = [];
+  for (const l of lineas || []) {
+    const t = textoLimpio(l && l.TEXTOADD, sep);
+    if (t && !vistos.includes(t)) vistos.push(t);
+  }
+  return vistos.join(sep);
+}
+
+module.exports = { CLAVE_PRODSERV_APOYO, DESCRIPCION_APOYO, esMultipartidaConCP, esPartidaDeApoyo, conTextoAdicional, textoAdicionalResumen };

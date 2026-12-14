@@ -159,6 +159,7 @@ router.post('/guardar', requierePermiso('tarifas.editar'), async (req, res) => {
       .input('flagiva', sql.TinyInt, f.FLAGIVA ? 1 : 0)
       .input('flagret', sql.TinyInt, f.FLAGRET ? 1 : 0);
     if (f._mode === 'add') {
+      if (!(parseFloat(f.KILOMETROS) > 0)) return res.status(400).json({ error: 'Kilómetros es requerido.' });
       await r.query(`INSERT INTO Empresa2.Tarifas(ID_TARIFA,RENTA,COSTOKILOMTS,VENTA,DIESELPERMITIDO,PAGOTARIFA,ID_CIUDADORIGEN,ID_CIUDADDESTINO,CDORIGEN,CDDESTINO,DESFLETE,ID_TIPOFLETE,FLETE,ID_TRANSPORTISTA,NOMBRECOMUNTRANS,ID_CLIENTE,NOMBRECOMUNCLI,MONVENTA,TIPOCAMBIO,FLAGOCULTAR,KILOMETROS,FLAGIVA,FLAGRET)
         VALUES(@id,@renta,@costokm,@venta,@diesel,@pagotar,@idorig,@iddest,@cdorig,@cddest,@desflete,@idtipo,@flete,@idtrans,@ntrans,@idcli,@ncli,@monven,@tc,@flagoc,@km,@flagiva,@flagret)`);
     } else {

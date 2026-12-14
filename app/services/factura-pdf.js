@@ -21,7 +21,7 @@ const { sql } = require('../config/db');
 const { RUTA_XML } = require('../config/storage');
 const { serieFiscal } = require('../config/empresa-serie');
 const { buildCFDIFactura } = require('./cfdi-factura');
-const { CLAVE_PRODSERV_APOYO, DESCRIPCION_APOYO, esPartidaDeApoyo } = require('./factura-conceptos');
+const { CLAVE_PRODSERV_APOYO, DESCRIPCION_APOYO, esPartidaDeApoyo, conTextoAdicional, textoAdicionalResumen } = require('./factura-conceptos');
 const { DOMParser } = require('@xmldom/xmldom');
 const QRCode = require('qrcode');
 const {
@@ -229,7 +229,7 @@ function tablaUnConcepto(d) {
         [
           { text: 'E48', fontSize: 8 },
           { text: '1', fontSize: 8, alignment: 'center' },
-          { text: fmt(d.fac.Descripcion), fontSize: 8 },
+          { text: conTextoAdicional(d.fac.Descripcion, textoAdicionalResumen(d.lineas, '\n'), '\n'), fontSize: 8 },
           { text: `$${numFmt(d.fac.SubTotal, 2)}`, fontSize: 8, alignment: 'right' },
           { text: `$${numFmt(d.fac.TOTAL, 2)}`, fontSize: 8, alignment: 'right' },
         ],
@@ -253,7 +253,7 @@ function tablaPorLinea(d) {
     const demoras = num(l.COSTODEMORAS);
     const otros = num(l.COSTOAUTOPISTAS) + num(l.CostoPension) + num(l.CostoEstadias) + num(l.COSTOSOTROS);
     const descripcion = apoyo ? DESCRIPCION_APOYO : (fmt(l.DESCRIPCION) || fmt(l.DESFLETE));
-    const textoAdd = fmt(l.TEXTOADD);
+    const textoAdd = conTextoAdicional('', l.TEXTOADD, '\n');
     return [
       { text: apoyo ? CLAVE_PRODSERV_APOYO : fmt(l.C_CLAVEPRODSERV), fontSize: 8 },
       { text: textoAdd ? `${descripcion}\n${textoAdd}` : descripcion, fontSize: 8 },
