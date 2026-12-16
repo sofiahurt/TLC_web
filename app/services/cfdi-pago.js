@@ -210,7 +210,11 @@ async function buildCFDIPago(idNoPago, centralOperativo, pool) {
         if (d.objetoImpDR === '02' && (ivaLinea > 0.005 || retLinea > 0.005)) {
           impuestos = {};
           if (retLinea > 0.005) {
-            impuestos.retencion = { BaseDR: fmtDec(subtotalLinea, 2), ImpuestoDR: '002', TipoFactorDR: 'Tasa', TasaOCuotaDR: '0.040000', ImporteDR: fmtDec(retLinea, 2) };
+            // El SAT exige BaseDR x 4% = ImporteDR (+-0.01). Si la retencion guardada no es el 4% del subtotal
+            // (p. ej. una partida de la factura sin retencion), la base se deriva de la retencion, igual que
+            // al timbrar la factura (baseRetencionLinea). El traslado de IVA conserva el subtotal como base.
+            const baseRet = Math.abs(subtotalLinea * 0.04 - retLinea) <= 0.01 ? subtotalLinea : Math.round(retLinea / 0.04 * 100) / 100;
+            impuestos.retencion = { BaseDR: fmtDec(baseRet, 2), ImpuestoDR: '002', TipoFactorDR: 'Tasa', TasaOCuotaDR: '0.040000', ImporteDR: fmtDec(retLinea, 2) };
             totRetIVA += retLinea;
           }
           if (ivaLinea > 0.005) {
